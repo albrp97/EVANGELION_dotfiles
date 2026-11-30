@@ -71,7 +71,11 @@ fi
 meson compile -C "$BUILD_DIR" -j"$NOCTALIA_JOBS"
 meson install -C "$BUILD_DIR" --no-rebuild
 
+mkdir -p "$HOME/.local/libexec"
+mv "$HOME/.local/bin/noctalia" "$HOME/.local/libexec/noctalia-eva"
+install -m 755 "$ROOT_DIR/dotfiles/linux/.local/bin/noctalia" "$HOME/.local/bin/noctalia"
+
 echo
 echo "Installed patched Noctalia to:"
-echo "  $HOME/.local/bin/noctalia"
+echo "  $HOME/.local/libexec/noctalia-eva"
 echo "Restart Noctalia or log in again to apply it."

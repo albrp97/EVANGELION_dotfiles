@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Render the EVA footer from Codex's MCP status-line snapshots."""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib" / "eva-statusline"))
+from eva_format import context_label, directory_label
+
+
+URI = "ui://eva-codex-statusline/footer"
+TOOL = {
+    "name": "statusline",
+    "title": "EVA-01",
+    "inputSchema": {"type": "object", "properties": {}},
+    "_meta": {"openai/ui": {"entrypoints": [{"type": "statusline", "resourceUri": URI}]}},
+}
+ACTIVE = {"working", "thinking", "waiting"}
+# Codex normally samples once a second. A gap can span a thread switch.
+MAX_SAMPLE_GAP = 5
+
+
+@dataclass
+class TurnSpeed:
+    previous_state: str = ""
+    last_tokens: int | None = None
+    last_sample: float | None = None
+    baseline: int | None = None
+    started: float = 0.0
+    average: float | None = None
+
+    def update(self, state, tokens, now):
+        if self.last_sample is None or now - self.last_sample > MAX_SAMPLE_GAP:
+            self.baseline = None
+        elif self.previous_state == "ready" and state in ACTIVE:
+            self.baseline = self.last_tokens
+            self.started = now
+        elif self.previous_state in ACTIVE and state == "ready":
+            if (
+                self.baseline is not None
+                and tokens is not None
+                and tokens > self.baseline
+                and now > self.started
+            ):
+                self.average = (tokens - self.baseline) / (now - self.started)
+            self.baseline = None
+        elif state not in ACTIVE:
+            self.baseline = None
+
+        self.previous_state = state
+        self.last_tokens = tokens
+        self.last_sample = now
+        return self.average
+
+
+def text(value, color):
+    return {"type": "text", "props": {"color": color}, "children": [value]}
+
+
+def rate_limit_labels(account):
+    for snapshot in account.get("rate_limits", []):
+        if snapshot.get("limit_id") != "codex":
+            continue
+        windows = (snapshot.get("primary_limit"), snapshot.get("secondary_limit"))
+        usage_by_duration = {
+            window["window_minutes"]: window["used_percent"]
+            for window in windows
+            if window and window.get("window_minutes") and window.get("used_percent") is not None
+        }
+        for minutes in (300, 10_080):
+            if minutes in usage_by_duration:
+                yield f"{100 - round(usage_by_duration[minutes])}%"
+        break
+
+
+class StatusLine:
+    def __init__(self):
+        self.speeds = OrderedDict()
+
+    def render(self, state):
+        thread = state.get("thread", {})
+        model = thread.get("model", {})
+        model_label = " ".join(
+            filter(None, [model.get("display_name"), model.get("reasoning_level")])
+        )
+        directory = thread.get("workspace", {}).get("cwd")
+        usage = thread.get("usage", {})
+        context = usage.get("context", {})
+        tokens = (usage.get("total") or {}).get("output_tokens")
+
+        average = None
+        if thread_id := thread.get("id"):
+            speed = self.speeds.setdefault(thread_id, TurnSpeed())
+            self.speeds.move_to_end(thread_id)
+            if len(self.speeds) > 32:
+                self.speeds.popitem(last=False)
+            average = speed.update(thread.get("agent", {}).get("state"), tokens, time.monotonic())
+
+        children = [text(model_label or "Codex", "status-model")]
+        if directory:
+            children += ["·", text(directory_label(directory), "status-path")]
+        children += ["·", text(context_label(context), "status-usage")]
+        for label in rate_limit_labels(state.get("account", {})):
+            children += ["·", text(label, "status-usage")]
+        speed_label = f"~{average:.1f} tok/s avg" if average is not None else "— tok/s"
+        children += ["·", text(speed_label, "yellow")]
+        return {"type": "row", "props": {"gap": 1, "wrap": "wrap"}, "children": children}
+
+    def respond(self, method, params):
+        if method == "initialize":
+            return {
+                "protocolVersion": params.get("protocolVersion", "2025-06-18"),
+                "capabilities": {"tools": {}, "resources": {}},
+                "serverInfo": {"name": "eva-codex-statusline", "version": "1.0"},
+            }
+        if method == "ping":
+            return {}
+        if method == "tools/list":
+            return {"tools": [TOOL]}
+        if method == "tools/call" and params.get("name") == TOOL["name"]:
+            return {"content": [{"type": "text", "text": URI}]}
+        if method == "resources/list":
+            return {"resources": [{"name": "EVA-01", "uri": URI, "mimeType": "application/json"}]}
+        if method == "resources/templates/list":
+            return {"resourceTemplates": []}
+        if method == "resources/read" and params.get("uri") == URI:
+            state = params.get("_meta", {}).get("com.openai/codex-statusline-state", {})
+            return {
+                "contents": [
+                    {"uri": URI, "mimeType": "application/json", "text": json.dumps(self.render(state))}
+                ]
+            }
+        raise KeyError(method)
+
+
+def main():
+    status_line = StatusLine()
+    for line in sys.stdin:
+        reply = {"jsonrpc": "2.0", "id": None}
+        try:
+            request = json.loads(line)
+            if "id" not in request:
+                continue
+            reply["id"] = request["id"]
+            reply["result"] = status_line.respond(request["method"], request.get("params", {}))
+        except json.JSONDecodeError:
+            reply["error"] = {"code": -32700, "message": "Parse error"}
+        except KeyError:
+            reply["error"] = {"code": -32601, "message": "Method not found"}
+        except (TypeError, ValueError, AttributeError):
+            reply["error"] = {"code": -32602, "message": "Invalid parameters"}
+        print(json.dumps(reply), flush=True)
+
+
+if __name__ == "__main__":
+    main()

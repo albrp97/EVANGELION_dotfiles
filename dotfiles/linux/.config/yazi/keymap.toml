@@ -21,6 +21,7 @@ prepend_keymap = [
   { on = [ ";", "t" ], run = 'shell -- kitty --directory "$PWD"', desc = "Open Kitty here" },
   { on = [ ";", "f" ], run = "shell -- dolphin --select %h", desc = "Reveal hovered item in Dolphin" },
   { on = [ ";", "s" ], run = 'shell "$SHELL" --block', desc = "Drop to shell here" },
+  { on = [ ";", "r" ], run = 'shell "python3 %h" --block', desc = "Run hovered file with Python 3" },
   { on = [ ";", "o" ], run = "shell -- xdg-open %h", desc = "Open with default application" },
   { on = [ ";", "p" ], run = "plugin smart-paste", desc = "Paste into hovered dir or CWD" },
   { on = [ ";", "/" ], run = "plugin smart-filter", desc = "Smart filter" },

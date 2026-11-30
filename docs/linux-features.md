@@ -393,7 +393,7 @@ full-width, EVA-styled bar with rounded lower corners and capsule groups:
 
 | Position | Contents |
 | --- | --- |
-| Left | Power, clock, CPU/RAM/GPU, download/upload |
+| Left | Power, clock, CPU/RAM/GPU/SSD, download/upload |
 | Center | Dynamic workspace dots |
 | Right | Active media, volume, weather, notifications, power profile |
 
@@ -405,7 +405,7 @@ The widgets behave as follows:
 
 - Power opens the session panel.
 - Clock shows `HH:MM DD Mon` and opens the calendar.
-- CPU, RAM, and GPU open the system panel.
+- CPU, RAM, GPU, and SSD usage open the system panel.
 - Download and upload show live rates and open the network panel.
 - Workspace dots always show at least workspaces 1-3 and add detected
   workspaces dynamically. The active dot is green; inactive dots are violet.
@@ -601,6 +601,7 @@ integration. The Linux configuration is split between:
 | `; t` | Open Kitty in the current folder |
 | `; f` | Reveal the hovered item in Dolphin |
 | `; s` | Open a shell in the current directory |
+| `; r` | Run the hovered file with Python 3 |
 | `; o` | Open with the default application |
 | `; p` | Smart-paste into the hovered directory or current directory |
 | `; /` | Smart filter |
@@ -738,12 +739,14 @@ The EVA configuration provides:
 - Fullscreen and compact-mode actions from the SMPlayer UI.
 
 `rice-smplayer-mpv` removes obsolete X11 keyboard arguments and SMPlayer's
-duplicated volume/OSD flags before starting `/usr/bin/mpv`. It:
+duplicated volume/OSD flags before starting `/usr/bin/mpv`. SMPlayer loads one
+file at a time into mpv, so mpv never loops on its own (`--loop-file=no`).
+Playlist behavior comes from SMPlayer's `playlist.ini`. It:
 
 - Hides mpv's OSD level and seek bar.
 - Starts standalone files at 30%.
-- Loops a single file.
-- Does not force looping when multiple files or a playlist are detected.
+- Loops the current file through SMPlayer's `repeat=true`.
+- Shuffles (`shuffle=true`) and advances automatically (`automatically_play_next=true`).
 
 ### LosslessCut
 
@@ -872,13 +875,18 @@ compatibility clients.
 `eva-hdmi-audio` runs from Hyprland autostart and listens for PipeWire/Pulse
 audio events.
 
-1. If a Bluetooth sink exists, it becomes the default sink.
-2. Otherwise the NVIDIA HDMI card is inspected.
-3. A TV-like port matching Google TV, BRAVIA, Sony, Android TV, or Television
+1. If a Bluetooth card is connected with its profile set to `off`, the helper
+   activates its highest-quality available A2DP profile and makes the resulting
+   Bluetooth sink the default sink.
+2. HSP/HFP is retained only while an application is actively capturing from the
+   Bluetooth microphone, avoiding the low-quality headset profile during
+   ordinary playback.
+3. Otherwise the NVIDIA HDMI card is inspected.
+4. A TV-like port matching Google TV, BRAVIA, Sony, Android TV, or Television
    is preferred.
-4. A 5.1 HDMI surround profile is preferred when available.
-5. HDMI stereo is the fallback profile.
-6. The resulting sink becomes the default output.
+5. A 5.1 HDMI surround profile is preferred when available.
+6. HDMI stereo is the fallback profile.
+7. The resulting sink becomes the default output.
 
 The helper retries after card, sink, or server events and uses a runtime lock
 to prevent duplicate instances.
@@ -986,6 +994,7 @@ the first use of the session.
 | Code OSS transparency | `scripts/linux/apply-code-transparency.sh` | Rebuild after package updates |
 | SMPlayer | `dotfiles/linux/.config/smplayer/`, including `input.conf` and `playlist.ini` | Restart SMPlayer |
 | Video MIME defaults | `scripts/configure-linux-video-defaults.sh` | Run the script again |
+| Image MIME defaults | `scripts/configure-linux-image-defaults.sh` (qView, `/usr/bin/qview`); verify with `scripts/test-linux-image-defaults.sh` | Run the script again |
 | qBittorrent | `dotfiles/linux/.config/qBittorrent/themes/eva01/` | Restart qBittorrent |
 | Vivaldi | `dotfiles/linux/.config/vivaldi/themes/eva01/` | Import/select the theme in Vivaldi |
 | Zen and website styling | `dotfiles/common/zen/`, `scripts/configure-zen.sh` | Reapply the script, then fully restart Zen |

@@ -41,6 +41,7 @@ cleanup() {
 trap cleanup EXIT
 
 extracted_root="$temporary_root/app"
+source_asar_hash="$(sha256sum "$INSTALL_ROOT/resources/app.asar" | cut -d ' ' -f 1)"
 "${ASAR_COMMAND[@]}" extract "$INSTALL_ROOT/resources/app.asar" "$extracted_root" >/dev/null
 
 renderer_index="$extracted_root/out/renderer/index.html"
@@ -67,17 +68,27 @@ if [[ ! -f "$main_bundle" ]]; then
   exit 1
 fi
 
-if ! grep -Fq '    darkTheme: true,' "$main_bundle" \
-  || ! grep -Fq '    backgroundColor: darkMode ? "#333" : "#fff",' "$main_bundle"; then
+if ! grep -Fq '    darkTheme: true,' "$main_bundle"; then
   echo "Unsupported LosslessCut main bundle: transparent-window patch points were not found." >&2
+  exit 1
+fi
+
+if grep -Fq '    backgroundColor: darkMode ? "#333" : "#fff",' "$main_bundle"; then
+  perl -0pi -e \
+    's/\n    backgroundColor: darkMode \? "#333" : "#fff",/\n    backgroundColor: "#00000000",/' \
+    "$main_bundle"
+elif grep -Fq 'const getBackgroundColor = () => nativeTheme.shouldUseDarkColors ? "#333" : "#fff";' "$main_bundle" \
+  && grep -Fq '    backgroundColor: getBackgroundColor(),' "$main_bundle"; then
+  perl -0pi -e \
+    's/const getBackgroundColor = \(\) => nativeTheme\.shouldUseDarkColors \? "#333" : "#fff";/const getBackgroundColor = () => "#00000000";/' \
+    "$main_bundle"
+else
+  echo "Unsupported LosslessCut main bundle: background-color patch point was not found." >&2
   exit 1
 fi
 
 perl -0pi -e \
   's/(\n    darkTheme: true,\n)/$1    transparent: true,\n/' \
-  "$main_bundle"
-perl -0pi -e \
-  's/\n    backgroundColor: darkMode \? "#333" : "#fff",/\n    backgroundColor: "#00000000",/' \
   "$main_bundle"
 
 printf '\n' >> "$renderer_css"
@@ -105,6 +116,12 @@ for source_path in "$INSTALL_ROOT/resources"/*; do
   ln -s "$source_path" "$runtime_root/resources/$name"
 done
 cp --reflink=auto "$patched_archive" "$runtime_root/resources/app.asar"
+if [[ "$source_asar_hash" != "$(sha256sum "$INSTALL_ROOT/resources/app.asar" | cut -d ' ' -f 1)" ]] \
+  || ! cmp -s "$runtime_root/losslesscut" "$INSTALL_ROOT/losslesscut"; then
+  echo "LosslessCut changed while the theme was being prepared; try again." >&2
+  exit 1
+fi
+printf '%s\n' "$source_asar_hash" > "$runtime_root/source-asar.sha256"
 
 mkdir -p "$(dirname "$OVERLAY_ROOT")"
 previous_root="${OVERLAY_ROOT}.previous"
@@ -118,8 +135,6 @@ mv "$runtime_root" "$OVERLAY_ROOT"
 if [[ -e "$previous_root" || -L "$previous_root" ]]; then
   rm -rf "$previous_root"
 fi
-trap - EXIT
-
 echo "LosslessCut EVA-01 runtime prepared:"
 echo "  $OVERLAY_ROOT"
 echo "Re-run this script after losslesscut-bin updates."

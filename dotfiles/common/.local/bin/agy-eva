@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+settings="$HOME/.config/agy/eva-01.json"
+cli="${BASH_SOURCE[0]%/*}/agy-classic"
+EVA_AGY_STATE_DIR="$(mktemp -d "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/eva-agy.XXXXXXXX")"
+export EVA_AGY_STATE_DIR
+trap 'rm -f -- "$EVA_AGY_STATE_DIR/turn.json"; rmdir -- "$EVA_AGY_STATE_DIR"' EXIT
+"$cli" --settings "$settings" --dangerously-skip-permissions "$@"

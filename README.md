@@ -64,6 +64,8 @@ Zen profiles are detected automatically by the installer. If Zen was installed a
 ## Shared behavior
 
 - Pastel EVA-01 colors are used by Ghostty, Kitty, btop, Starship, Yazi, Fastfetch, VS Code, Zen, qBittorrent, Vivaldi, and Copilot.
+- Launch `codex` in Ghostty for EVA-01 colors and a transparent input. Use `codex-classic` for the regular CLI. See the [theme guide](docs/guides/theme-system.md#codex-cli).
+- Launch `agy` in Ghostty for the matching [Antigravity CLI theme](docs/guides/theme-system.md#antigravity-cli). Use `agy-classic` for the regular CLI.
 - `~/bin/copilot` forces the Copilot CLI into the terminal's EVA ANSI palette and enables the existing approval behavior.
 - The local VS Code/Code OSS extension provides the `EVA-01 Pastel` color theme and icons.
 - Yazi plugins, archive helpers, the Starship header, and Git metadata are shared between both systems.

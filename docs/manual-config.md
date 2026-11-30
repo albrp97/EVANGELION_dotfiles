@@ -80,11 +80,11 @@ the quick edit and reload map.
 | Kitty | `~/.config/kitty/kitty.conf`, shared `themes/eva01.conf` | Open a new Kitty window |
 | Ghostty | `~/.config/ghostty/config` | Open a new Ghostty window |
 | qBittorrent | `~/.config/qBittorrent/themes/eva01/config.json`, `stylesheet.qss` | Restart qBittorrent; enable the custom UI theme in Preferences if needed |
-| SMPlayer | `~/.config/smplayer/smplayer.ini`, `~/.local/bin/rice-smplayer-mpv`, `playlist.ini`, `themes/eva01/` (stylesheet and custom playback icons) | Restart SMPlayer; the default volume is 30%, single-file playback loops, and multi-file/playlist launches are left to advance normally. `smplayer.ini` restores mpv's default keyboard bindings while retaining the custom `q` quit action, and the wrapper removes the obsolete mpv X11 keyboard flag; run `scripts/configure-linux-video-defaults.sh` to assign it to video MIME types, including Matroska aliases |
+| SMPlayer | `~/.config/smplayer/smplayer.ini`, `~/.local/bin/rice-smplayer-mpv`, `playlist.ini`, `themes/eva01/` (stylesheet and custom playback icons) | Restart SMPlayer; `playlist.ini` sets `repeat=true`, `shuffle=true`, and `automatically_play_next=true`, so the current file loops and playlists are shuffled and advance (wrapping to the start after the last item). SMPlayer rewrites `playlist.ini` on exit, so re-check these values after changing them in its UI. `smplayer.ini` restores mpv's default keyboard bindings while retaining the custom `q` quit action, and the wrapper removes the obsolete mpv X11 keyboard flag; run `scripts/configure-linux-video-defaults.sh` to assign it to video MIME types, including Matroska aliases |
 | Vivaldi | `~/.config/vivaldi/themes/eva01/eva01.zip` | Settings → Themes → Import Theme; install the preview, then select `EVA-01` |
 | Fastfetch | `~/.config/fastfetch/config.jsonc`, `~/.local/bin/rice-fastfetch-info` | Open a new terminal or run the helper directly |
 | Wallpaper rotation and transition | `~/.config/noctalia/config.toml`, `~/Pictures/Wallpapers/EVANGELION`, `~/.local/bin/rice-random-wallpaper`, `~/.config/systemd/user/eva-wallpaper-rotation.timer` | `noctalia msg config-reload`; uses a fade transition and rotates to a different random image every 30 minutes |
-| HDMI/Bluetooth audio routing | `~/.local/bin/eva-hdmi-audio`, `~/.config/hypr/config/autostart.lua` | Runs with the graphical session; connected Bluetooth sinks take priority, with HDMI used as the fallback |
+| HDMI/Bluetooth audio routing | `~/.local/bin/eva-hdmi-audio`, `~/.config/hypr/config/autostart.lua` | Runs with the graphical session; prefers high-quality Bluetooth A2DP playback and uses HSP/HFP only during active Bluetooth microphone capture, with HDMI as the fallback |
 | btop | `~/.config/btop/btop.conf`, shared `themes/eva01-pastel.theme` | Restart btop |
 | Starship | shared `~/.config/starship.toml` | Open a new Fish shell |
 | Yazi | `~/.config/yazi/yazi.toml`, `keymap.toml`, shared theme/plugins | Restart Yazi |
@@ -537,7 +537,7 @@ only Fn-layer number-row columns 1-12, so `Fn+1..Fn+0`, `Fn+-`, and `Fn+=`
 send `F1..F12` in both Mac and Windows layers.
 
 The Noctalia EVA bar uses the `evangelion/control-center` plugin for separate
-hover capsules: power, clock/date (`HH:MM DD Mon`), system (CPU, RAM, GPU),
+hover capsules: power, clock/date (`HH:MM DD Mon`), system (CPU, RAM, GPU, SSD),
 network (download, upload), workspace dots, media (while a player is active),
 volume, weather, and notifications. Noctalia is explicitly configured for
 English UI and calendar names, with a transparent full-width bar background

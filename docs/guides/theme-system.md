@@ -31,6 +31,8 @@ visual accent.
 | Starship, Kitty, btop, and Yazi | `dotfiles/common/.config/` |
 | Zen browser and websites | `dotfiles/common/zen/` |
 | VS Code and Code OSS theme/icons | `dotfiles/common/.vscode/` |
+| Codex CLI syntax theme | `dotfiles/common/.codex/themes/eva-01.tmTheme` |
+| Antigravity CLI theme and footer | `dotfiles/common/.config/agy/eva-01.json` |
 | Linux window borders | `dotfiles/linux/.config/hypr/config/` |
 | macOS completion and menu bar | `dotfiles/macos/.zshrc` and `dotfiles/macos/.config/sketchybar/` |
 | Palette preview | `theme-preview/` and `docs/eva01-palette.svg` |
@@ -38,6 +40,42 @@ visual accent.
 The common layer is installed first. The selected OS layer is installed
 second, so platform-specific settings can override a shared default without
 copying the whole configuration.
+
+## Codex CLI
+
+Launch `codex` in Ghostty for EVA-01 colors and a composer that shares the
+terminal's backdrop. The launcher requests ANSI-16 so the composer and user
+messages use the default terminal background.
+The EVA launcher gives Codex full local access under your user account and
+disables command approval prompts.
+
+The footer shows the model, reasoning level, and working directory in
+lavender, followed by context usage in green (for example, `50% / 200k`).
+The percentages remaining in the five-hour and weekly allowances follow in
+the same green.
+The last measured turn's average output tokens per second appears in orange.
+The average uses Codex's reported
+output-token count and sampled turn duration, including time spent on tools
+and waits. An em dash appears until the provider observes a turn with
+enough data. The terminal title shows the project, branch, and conversation
+name.
+
+Use `codex-classic` to launch the regular CLI with your saved settings. The
+installer switches the standalone Codex link to the EVA launcher. If you
+installed another Codex executable in `~/.local/bin/codex`, use `codex-eva`
+to launch the themed CLI. If you set a custom `CODEX_HOME`, copy
+`eva-01.tmTheme` into its `themes` directory.
+
+## Antigravity CLI
+
+Launch `agy` in Ghostty to use the EVA-01 palette and the matching
+footer. The green quota percentages show the remaining allowance for
+the selected model group when Antigravity reports those quotas. The orange
+speed estimate appears after a measured turn. Antigravity can include tool
+and wait time in that average. The EVA launcher applies these session settings
+with tool auto-approval, access outside the workspace, and the terminal sandbox
+disabled. Use `agy-classic` for the original Antigravity CLI with your saved
+settings.
 
 ## Changing the palette
 

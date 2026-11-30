@@ -97,6 +97,38 @@ install_file() {
   mv -f "$temp_path" "$target_path"
 }
 
+preserve_agy_cli() {
+  local target="$HOME/.local/bin/agy"
+  local classic="$HOME/.local/bin/agy-classic"
+
+  if [[ -L "$target" && "$(readlink "$target")" == "agy-eva" && -x "$classic" ]]; then
+    return 0
+  fi
+  if [[ -f "$target" && -x "$target" && ! "$target" -ef "$HOME/.local/bin/agy-eva" ]]; then
+    if [[ "$target" -ef "$classic" ]]; then
+      return 0
+    fi
+    if [[ -e "$classic" || -L "$classic" ]]; then
+      echo "Keeping the existing AGY launchers because $classic already exists." >&2
+      return 1
+    fi
+    if [[ -L "$target" ]]; then
+      cp -P "$target" "$classic"
+    else
+      ln "$target" "$classic"
+    fi
+  elif [[ ! -e "$target" && ! -L "$target" ]]; then
+    if [[ -x "$classic" ]]; then
+      return 0
+    fi
+    local upstream
+    upstream="$(type -P agy)" || return 1
+    ln -s "$upstream" "$classic"
+  else
+    return 1
+  fi
+}
+
 install_layer() {
   local source_dir="$1"
   local skip_zen="$2"
@@ -104,6 +136,17 @@ install_layer() {
   while IFS= read -r -d '' source_path; do
     local relative_path="${source_path#"$source_dir"/}"
     if [[ "$skip_zen" == "yes" && ( "$relative_path" == "zen" || "$relative_path" == zen/* ) ]]; then
+      continue
+    fi
+    if [[ "$relative_path" == ".local/bin/codex" ]] \
+      && [[ -e "$HOME/$relative_path" || -L "$HOME/$relative_path" ]] \
+      && [[ ! "$HOME/$relative_path" -ef "$HOME/.local/bin/codex-eva" ]] \
+      && { [[ ! -L "$HOME/$relative_path" ]] \
+        || [[ ! "$HOME/$relative_path" -ef "$HOME/.codex/packages/standalone/current/bin/codex" ]]; }; then
+      echo "Keeping the existing $HOME/$relative_path. Use codex-eva to launch the EVA theme." >&2
+      continue
+    fi
+    if [[ "$relative_path" == ".local/bin/agy" ]] && ! preserve_agy_cli; then
       continue
     fi
     install_file "$source_path" "$relative_path"
@@ -152,6 +195,13 @@ install_eva_virtual_click() {
   install_file "$wrapper" ".local/bin/eva-vclick-current"
   rm -rf "$build_dir"
 }
+
+if [[ "$platform" == "linux" && -f "$HOME/.local/bin/noctalia" \
+  && ! -e "$HOME/.local/libexec/noctalia-eva" ]] \
+  && [[ "$(head -c 4 "$HOME/.local/bin/noctalia" | od -An -tx1 | tr -d ' \n')" == "7f454c46" ]]; then
+  mkdir -p "$HOME/.local/libexec"
+  cp -p "$HOME/.local/bin/noctalia" "$HOME/.local/libexec/noctalia-eva"
+fi
 
 install_layer "$COMMON_DIR" yes
 install_layer "$PLATFORM_DIR" no

@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Render the EVA footer and terminal title from Antigravity's status snapshot."""
+
+import fcntl
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib" / "eva-statusline"))
+from eva_format import context_label, directory_label
+
+
+LAVENDER = 95
+GREEN = 92
+ORANGE = 33
+ACTIVE_STATES = {"working", "tool_use", "reviewing"}
+
+
+def terminal_text(value):
+    return "".join(character for character in value if character.isprintable())
+
+
+def color(value, code):
+    return f"\033[{code}m{terminal_text(value)}\033[39m"
+
+
+def model_label(model):
+    label = model.get("display_name") or model.get("id") or "Antigravity"
+    effort = model.get("effort")
+    if effort and not label.lower().endswith((f"({effort.lower()})", f" {effort.lower()}")):
+        label = f"{label} {effort}"
+    return label
+
+
+def quota_labels(quota, model):
+    name = (model.get("id") or model.get("display_name") or "").lower()
+    if name.startswith(("gemini", "orchestrator")):
+        group = "gemini"
+    elif name.startswith(("claude", "gpt")):
+        group = "3p"
+    else:
+        return
+
+    for suffix in ("5h", "weekly"):
+        bucket = quota.get(f"{group}-{suffix}") or {}
+        fraction = bucket.get("remaining_fraction")
+        if fraction is not None and not bucket.get("disabled"):
+            yield f"{fraction:.0%}"
+
+
+def update_speed(previous, conversation, agent_state, tokens, now):
+    if previous.get("conversation") != conversation:
+        previous = {}
+    current = {
+        "conversation": conversation,
+        "agent_state": agent_state,
+        "tokens": tokens,
+        "average": previous.get("average"),
+    }
+    if agent_state in ACTIVE_STATES:
+        if previous.get("agent_state") in ACTIVE_STATES:
+            current["started"] = previous.get("started")
+            current["baseline"] = previous.get("baseline")
+        else:
+            current["started"] = now
+            current["baseline"] = previous.get("tokens")
+            if current["baseline"] is None and tokens == 0:
+                current["baseline"] = 0
+    elif agent_state == "idle":
+        started, baseline = previous.get("started"), previous.get("baseline")
+        if started is not None and baseline is not None and tokens is not None:
+            if now > started and tokens > baseline:
+                current["average"] = (tokens - baseline) / (now - started)
+    return current
+
+
+def turn_speed(state, tokens):
+    directory = os.environ.get("EVA_AGY_STATE_DIR")
+    conversation = state.get("conversation_id")
+    if not directory or not conversation:
+        return None
+    path = Path(directory) / "turn.json"
+    with path.open("a+") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        file.seek(0)
+        try:
+            previous = json.load(file)
+        except json.JSONDecodeError:
+            previous = {}
+        current = update_speed(previous, conversation, state.get("agent_state"), tokens, time.monotonic())
+        if current != previous:
+            file.seek(0)
+            file.truncate()
+            json.dump(current, file)
+    return current["average"]
+
+
+def render(state, title=False):
+    workspace = state.get("workspace") or {}
+    directory = workspace.get("current_dir") or state.get("cwd")
+    if title:
+        project = workspace.get("project_dir") or directory
+        project_label = (Path(project).name or project) if project else "Antigravity"
+        parts = [project_label, state.get("conversation_title")]
+        return terminal_text(" | ".join(filter(None, parts)))
+
+    model = state.get("model") or {}
+    context = state.get("context_window") or {}
+    fields = [color(model_label(model), LAVENDER)]
+    if directory:
+        fields.append(color(directory_label(directory), LAVENDER))
+    fields.append(color(context_label(context), GREEN))
+    fields.extend(color(label, GREEN) for label in quota_labels(state.get("quota") or {}, model))
+    average = turn_speed(state, context.get("total_output_tokens"))
+    fields.append(color(f"~{average:.1f} tok/s avg" if average is not None else "— tok/s", ORANGE))
+    return " · ".join(fields)
+
+
+if __name__ == "__main__":
+    print(render(json.load(sys.stdin), title=sys.argv[1:] == ["--title"]))

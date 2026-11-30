@@ -24,6 +24,15 @@ get_card() {
     jq -c --arg name "$card_name" '.[] | select(.name == $name)'
 }
 
+get_bluetooth_card() {
+  pactl -f json list cards |
+    jq -c '
+      [ .[]
+        | select((.properties["api.bluez5.address"] // "") != "")
+      ][0] // empty
+    '
+}
+
 find_bluetooth_sink() {
   pactl -f json list sinks |
     jq -r '
@@ -38,6 +47,45 @@ profile_is_available() {
   local profile="$2"
   jq -e --arg profile "$profile" \
     '.profiles[$profile].available == true' <<<"$card_json" >/dev/null
+}
+
+bluetooth_capture_in_use() {
+  pactl list short source-outputs |
+    awk '$4 ~ /^bluez_input/ { found = 1 } END { exit !found }'
+}
+
+activate_bluetooth_profile() {
+  local card_json="$1"
+  local bluetooth_card
+  local active_profile
+  local profile
+  local profiles
+
+  bluetooth_card="$(jq -r '.name' <<<"$card_json")"
+  active_profile="$(jq -r '.active_profile // ""' <<<"$card_json")"
+  if [[ "$active_profile" == a2dp-* ]]; then
+    return 0
+  fi
+
+  if [[ "$active_profile" == headset-* ]] && bluetooth_capture_in_use; then
+    return 0
+  fi
+
+  profiles=(a2dp-sink a2dp-sink-aac a2dp-sink-sbc_xq a2dp-sink-sbc headset-head-unit headset-head-unit-cvsd)
+  for profile in "${profiles[@]}"; do
+    if profile_is_available "$card_json" "$profile"; then
+      log "Selecting high-fidelity Bluetooth profile $profile for $bluetooth_card"
+      pactl set-card-profile "$bluetooth_card" "$profile" || {
+        log "failed to select Bluetooth profile $profile"
+        return 1
+      }
+      sleep 0.5
+      return 0
+    fi
+  done
+
+  log "Bluetooth card $bluetooth_card has no usable playback profile"
+  return 1
 }
 
 find_tv_port() {
@@ -108,6 +156,34 @@ configure_audio() {
   local attempt
   local sink_profile
   local bluetooth_sink
+  local bluetooth_card_json
+
+  bluetooth_card_json="$(get_bluetooth_card)"
+  if [[ -n "$bluetooth_card_json" ]]; then
+    if ! activate_bluetooth_profile "$bluetooth_card_json"; then
+      return 1
+    fi
+
+    for attempt in 1 2 3 4 5; do
+      bluetooth_sink="$(find_bluetooth_sink)"
+      [[ -n "$bluetooth_sink" ]] && break
+      sleep 0.3
+    done
+    if [[ -z "$bluetooth_sink" ]]; then
+      log "Bluetooth profile has not created a playback sink yet"
+      return 1
+    fi
+
+    current_sink="$(pactl get-default-sink 2>/dev/null || true)"
+    if [[ "$current_sink" != "$bluetooth_sink" ]]; then
+      log "Bluetooth sink available; setting default sink to $bluetooth_sink"
+      if ! pactl set-default-sink "$bluetooth_sink"; then
+        log "failed to set default sink to $bluetooth_sink"
+        return 1
+      fi
+    fi
+    return 0
+  fi
 
   bluetooth_sink="$(find_bluetooth_sink)"
   if [[ -n "$bluetooth_sink" ]]; then

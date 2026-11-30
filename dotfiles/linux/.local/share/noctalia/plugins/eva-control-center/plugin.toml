@@ -60,6 +60,16 @@ entry = "widget.luau"
     label_key = "metric"
 
 [[widget]]
+id = "ssd"
+entry = "widget.luau"
+
+    [[widget.setting]]
+    key = "metric"
+    type = "string"
+    default = "ssd"
+    label_key = "metric"
+
+[[widget]]
 id = "download"
 entry = "widget.luau"
 

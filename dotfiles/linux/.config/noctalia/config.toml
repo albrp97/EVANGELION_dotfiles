@@ -45,7 +45,7 @@ thickness = 35
     border = ""
     fill = "surface_variant"
     id = "g_system"
-    members = [ "eva_cpu", "eva_ram", "eva_gpu" ]
+    members = [ "eva_cpu", "eva_ram", "eva_gpu", "eva_ssd" ]
     opacity = 0.75
     padding = 6.0
 
@@ -242,6 +242,12 @@ type = "evangelion/control-center:ram"
 type = "evangelion/control-center:gpu"
 
     [widget.eva_gpu.actions]
+    left = "panel-open control-center system"
+
+[widget.eva_ssd]
+type = "evangelion/control-center:ssd"
+
+    [widget.eva_ssd.actions]
     left = "panel-open control-center system"
 
 [widget.eva_download]

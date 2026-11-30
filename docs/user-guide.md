@@ -319,6 +319,7 @@ cache and never waits for Wikidata or FilmAffinity network requests.
 | `'h` / `'c` / `'d` / `'D` / `'.` | Jump to Home, `~/Documents/code`, Downloads, Documents, or `~/.config` |
 | `l`, Right, Enter | Smart enter: enter folders, or open selected files with their associated application |
 | `;c` / `;t` / `;f` | Open current folder in VS Code, open Kitty here, reveal hovered file in Dolphin |
+| `;r` | Run the hovered file with Python 3 |
 | `;x` / `;z` / `;Z` | Extract hovered archive into a same-named folder, zip selected files/folders, or zip hovered item |
 | `;v` / `;V` | Toggle the preview pane, or maximize/restore preview |
 | `;/` / `;p` / `;m` | Smart filter, smart paste into hovered folder, chmod selected files |

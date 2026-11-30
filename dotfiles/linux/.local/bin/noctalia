@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+custom_binary="${HOME}/.local/libexec/noctalia-eva"
+compat_lib="${HOME}/.local/lib/noctalia-compat"
+
+if [[ -x "$custom_binary" ]]; then
+  if [[ -d "$compat_lib" ]]; then
+    export LD_LIBRARY_PATH="$compat_lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  fi
+  exec "$custom_binary" "$@"
+fi
+
+exec /usr/bin/noctalia "$@"

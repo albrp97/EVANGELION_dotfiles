@@ -1,0 +1,13 @@
+{
+  "colorScheme": "terminal",
+  "agentMode": "",
+  "enableTerminalSandbox": false,
+  "allowNonWorkspaceAccess": true,
+  "statusLine": {
+    "command": "~/.local/bin/eva-agy-statusline",
+    "stack_with_default": false
+  },
+  "title": {
+    "command": "~/.local/bin/eva-agy-statusline --title"
+  }
+}

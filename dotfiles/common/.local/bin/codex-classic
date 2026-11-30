@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Follow the standalone installer's current release across CLI updates.
+for codex_home in "${CODEX_HOME:-$HOME/.codex}" "$HOME/.codex"; do
+    standalone_cli="$codex_home/packages/standalone/current/bin/codex"
+    if [[ -x "$standalone_cli" ]]; then
+        exec "$standalone_cli" "$@"
+    fi
+done
+
+# Package-manager installations may provide Codex elsewhere on PATH.
+eva_launcher="${BASH_SOURCE[0]%/*}/codex-eva"
+while IFS= read -r candidate; do
+    if [[ ! "$candidate" -ef "$eva_launcher" && ! "$candidate" -ef "${BASH_SOURCE[0]}" ]]; then
+        exec "$candidate" "$@"
+    fi
+done < <(type -aP codex)
+
+printf 'codex-classic: Codex CLI was not found.\n' >&2
+exit 127

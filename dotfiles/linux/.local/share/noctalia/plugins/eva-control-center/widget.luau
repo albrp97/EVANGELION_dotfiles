@@ -7,6 +7,7 @@ local METRIC_WIDTHS = {
   cpu = 40,
   ram = 40,
   gpu = 40,
+  ssd = 40,
   download = 52,
   upload = 52,
 }
@@ -40,6 +41,12 @@ local PANEL_TARGETS = {
     context = "system",
     color = "#C4A7E7",
     glyph = "cpu-2",
+  },
+  ssd = {
+    panel = "control-center",
+    context = "system",
+    color = "#C4A7E7",
+    glyph = "device-sd-card",
   },
   download = {
     panel = "control-center",
@@ -141,6 +148,7 @@ local weatherTemperature = nil
 local weatherGlyph = "weather-cloud"
 local hasUnreadNotifications = false
 local powerProfile = nil
+local ssdPercent = nil
 local profileSamplePending = false
 local profileChangePending = false
 
@@ -325,6 +333,8 @@ local function renderMetric()
     value = formatPercent(metric("ram", "usagePercent"))
   elseif kind == "gpu" then
     value = formatPercent(metric("gpu", "usagePercent"))
+  elseif kind == "ssd" then
+    value = formatPercent(ssdPercent)
   elseif kind == "download" then
     value = formatRate(metric("net", "rxBytesPerSec"))
   elseif kind == "upload" then
@@ -572,6 +582,19 @@ fi
         end
       end
     )
+  elseif kind == "ssd" then
+    requestCommand(
+      [[LC_ALL=C df -P / 2>/dev/null | awk 'NR == 2 { gsub("%", "", $5); print $5 }']],
+      function(result)
+        if result.exitCode ~= 0 then
+          return
+        end
+        local value = tonumber((result.stdout or ""):match("%d+"))
+        if value ~= nil then
+          ssdPercent = value
+        end
+      end
+    )
   end
 end
 
@@ -640,7 +663,7 @@ function update()
     samplePowerProfile()
   elseif kind == "workspace" then
     requestWorkspaces()
-  elseif kind == "media" or kind == "volume" or kind == "weather" or kind == "notifications" then
+  elseif kind == "media" or kind == "volume" or kind == "weather" or kind == "notifications" or kind == "ssd" then
     sampleExternal()
   else
     sample()
@@ -671,7 +694,7 @@ if kind == "power-profile" then
   samplePowerProfile()
 elseif kind == "workspace" then
   requestWorkspaces()
-elseif kind == "media" or kind == "volume" or kind == "weather" or kind == "notifications" then
+elseif kind == "media" or kind == "volume" or kind == "weather" or kind == "notifications" or kind == "ssd" then
   sampleExternal()
 else
   sample()
