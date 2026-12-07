@@ -138,19 +138,29 @@ install_layer() {
     if [[ "$skip_zen" == "yes" && ( "$relative_path" == "zen" || "$relative_path" == zen/* ) ]]; then
       continue
     fi
-    if [[ "$relative_path" == ".local/bin/codex" ]] \
-      && [[ -e "$HOME/$relative_path" || -L "$HOME/$relative_path" ]] \
-      && [[ ! "$HOME/$relative_path" -ef "$HOME/.local/bin/codex-eva" ]] \
-      && { [[ ! -L "$HOME/$relative_path" ]] \
-        || [[ ! "$HOME/$relative_path" -ef "$HOME/.codex/packages/standalone/current/bin/codex" ]]; }; then
-      echo "Keeping the existing $HOME/$relative_path. Use codex-eva to launch the EVA theme." >&2
-      continue
-    fi
     if [[ "$relative_path" == ".local/bin/agy" ]] && ! preserve_agy_cli; then
       continue
     fi
     install_file "$source_path" "$relative_path"
   done < <(find "$source_dir" \( -type f -o -type l \) -print0)
+}
+
+install_codex_shell_integration() {
+  local startup_file
+  local source_line='. "$HOME/.config/eva/codex-shell.sh"'
+  for startup_file in .bashrc .zshrc; do
+    if [[ -f "$HOME/$startup_file" ]] && ! grep -Fxq "$source_line" "$HOME/$startup_file"; then
+      backup_target "$startup_file" "$HOME/$startup_file"
+      printf '\n%s\n' "$source_line" >> "$HOME/$startup_file"
+    fi
+  done
+
+  local native_codex="$HOME/.codex/packages/standalone/current/bin/codex"
+  local codex_link="$HOME/.local/bin/codex"
+  if [[ -L "$codex_link" && "$(readlink "$codex_link")" == codex-eva && -x "$native_codex" ]]; then
+    backup_target .local/bin/codex "$codex_link"
+    ln -sfn "$native_codex" "$codex_link"
+  fi
 }
 
 install_tree_to_root() {
@@ -205,6 +215,7 @@ fi
 
 install_layer "$COMMON_DIR" yes
 install_layer "$PLATFORM_DIR" no
+install_codex_shell_integration
 
 if [[ "$platform" == "linux" ]]; then
   "$ROOT_DIR/scripts/configure-sudo-session.sh"

@@ -60,10 +60,12 @@ and waits. An em dash appears until the provider observes a turn with
 enough data. The terminal title shows the project, branch, and conversation
 name.
 
-Use `codex-classic` to launch the regular CLI with your saved settings. The
-installer switches the standalone Codex link to the EVA launcher. If you
-installed another Codex executable in `~/.local/bin/codex`, use `codex-eva`
-to launch the themed CLI. If you set a custom `CODEX_HOME`, copy
+Fish, Bash, and Zsh resolve the interactive `codex` command to the EVA
+launcher through a shell function. The standalone updater manages its own
+link in `~/.local/bin`, and the EVA launcher follows the current release.
+Resumed and forked sessions default to their last recorded working directory.
+Use `codex-classic` to launch the regular CLI with your saved settings.
+If you set a custom `CODEX_HOME`, copy
 `eva-01.tmTheme` into its `themes` directory.
 
 ## Antigravity CLI

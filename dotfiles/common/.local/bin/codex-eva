@@ -2,10 +2,11 @@
 set -euo pipefail
 
 # In ANSI-16 mode Codex uses the terminal's default background for the composer.
-exec env FORCE_COLOR=1 "${BASH_SOURCE[0]%/*}/codex-classic" \
+exec env -u NO_COLOR FORCE_COLOR=1 "${BASH_SOURCE[0]%/*}/codex-classic" \
     -c 'sandbox_mode="danger-full-access"' \
     -c 'approval_policy="never"' \
     -c 'tui.theme="eva-01"' \
+    -c 'tui.resume_cwd="session"' \
     -c 'tui.terminal_title=["project-name","git-branch","thread-name"]' \
     -c 'tui.status_line=["model-with-reasoning","current-dir","context-used"]' \
     -c 'features.tui_extensions_statusline=true' \
