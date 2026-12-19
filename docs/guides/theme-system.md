@@ -68,6 +68,107 @@ Use `codex-classic` to launch the regular CLI with your saved settings.
 If you set a custom `CODEX_HOME`, copy
 `eva-01.tmTheme` into its `themes` directory.
 
+## Pi CLI
+
+Launch `pi` in Ghostty to use the EVA-01 palette, the transparent composer,
+and the compact footer. The pixel Pi logo in the header lights up in violet,
+green, and amber when the session opens or reloads. The composer accepts input
+while the animation plays. The footer shows the selected model, reasoning level,
+working directory, context use, and average output speed after a completed
+request. With an OpenAI Codex model selected, the two percentages after context
+use show the five-hour and weekly allowances remaining, in that order, for the
+account signed in to the local Codex CLI. The terminal title shows the project,
+Git branch, and session name.
+
+The transcript uses EVA-colored markers for user prompts, assistant messages,
+and tool calls. Read calls can show a language badge, and failed calls use a
+pink cross. Consecutive tool calls stay together, with a blank line around user
+prompts and final replies. Markdown uses Pi's native renderer, with language
+labels and corner markers for code blocks.
+Completed turns with tool activity fold into a **Worked for…** row between
+the prompt and final reply. Click its arrow to reopen the activity.
+Completed edits show the file and changed-line counts in green and violet.
+The indented **Show details** control expands the diff, and **Hide details**
+collapses it.
+Shell commands show live output below a one-line command while running. After
+the command finishes, the indented **Show details** control reopens its output.
+The `write` tool uses the same disclosure and shows added and removed lines
+when the previous file contents are available.
+File reads, searches, directory listings, and todo updates show one-line
+summaries. Open **Show details** to inspect the returned content.
+The working indicator displays elapsed time and the key to interrupt the run.
+While Pi is working, press **Tab** to queue the draft as a follow-up. Tab
+continues to select suggestions when the autocomplete menu is open.
+Pasted images appear as thumbnails above the composer in terminals with
+image support. Fullscreen wheel scrolling moves through the transcript in
+small steps.
+Pi's slash commands and model picker use Pi's own workflows.
+
+The bundled `@nguyenquangthai/pi-todo` extension shows a compact checklist in the
+bottom-right corner with the current task in green. Pi can use the checklist on its own
+for multi-step work. Use `/todo <request>` to explicitly ask Pi to track the
+work. Use `/todo` or `/todos` to reopen the list after the widget disappears.
+
+Open the session sidebar with **Left** at the start of the draft, **Ctrl+Alt+S**,
+or `/sessions`. Sessions are grouped
+by working directory and ordered by recent use. The amber diamond marks the
+open session and a green dot marks a running one. Use the arrow keys to browse,
+**Enter** or a click to resume, **r** to rename, and **Backspace** then **Enter**
+to move a session file to its directory's `.eva-trash` folder. **Right** or **Esc**
+closes it. If you click back into the composer, **Right** closes the sidebar at
+the end of the draft.
+
+Use `/cd` to browse directories or `/cd <path>` to go directly to one. In the
+picker, **Up/Down** select a folder, **Right** enters it, **Left** goes to its
+parent, and **Enter** opens a fresh Pi session in the selected directory.
+
+Pi can choose to search the web or read a public page from a normal prompt.
+Use `/search <question or URL>` to explicitly request a lookup. The
+`codex_web` tool uses the installed Codex CLI and its existing ChatGPT login.
+It runs one additional Codex turn on Luna with reasoning off and returns
+findings with source links.
+The Web row shows activity while the lookup runs. Expand it to see the lookup
+and findings again.
+
+`/search` also enables `search_page` for JavaScript and Playwright inspection.
+It opens pages in a temporary headless Chrome profile that closes after the
+request. Ordinary prompts can continue to use `codex_web` for lookups.
+
+Use `/browser <task>` when you want to watch Pi interact with a page in Chrome.
+Bare `/browser` opens the window for manual use. Pi loads the browser tool only
+for requests sent with `/browser <task>`. `/browser close` closes the window. Chrome uses a dedicated
+profile in Pi's agent directory so sign-ins persist across launches. This command
+requires Google Chrome and `agent-browser` available to Pi.
+Its JavaScript and Playwright actions run in the selected tab. JavaScript
+evaluates directly in the page. A Playwright snippet is an async function
+body with the `page` object ready to use, such as `return await page.title()`.
+Both commands use the same local Playwright runtime installation:
+
+```sh
+npm install --prefix "$HOME/.local/share/eva/playwright" --ignore-scripts playwright-core@1.66.1
+```
+
+Use `/desktop <task>` to work across desktop applications. Pi loads the tool
+and instructions for the current OS for that request only. It reads app
+accessibility trees and invokes named controls directly. Available actions
+depend on what the app and OS expose.
+
+On each Linux, macOS, or Windows computer where Pi runs, install the runtime
+from a terminal where `$HOME` points to your home directory (Bash, Zsh, or
+PowerShell), then run `/reload` in Pi:
+
+```sh
+npm install --prefix "$HOME/.local/share/eva/agent-desktop" --ignore-scripts agent-desktop@1.4.1
+```
+
+The command runs in the current graphical session. Grant Accessibility
+permission on macOS if Pi reports that access is unavailable.
+
+Run `./scripts/install-dotfiles.sh --pi-only` to apply the Pi files separately.
+The installer merges the display preferences into `~/.pi/agent/settings.json`
+and backs up the previous file. To switch themes, choose one in Pi's `/settings`
+and run `/reload` so Pi also refreshes the header, editor, and footer.
+
 ## Antigravity CLI
 
 Launch `agy` in Ghostty to use the EVA-01 palette and the matching

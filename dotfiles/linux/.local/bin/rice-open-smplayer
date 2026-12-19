@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Use a matching X11 library during a split libxkbcommon upgrade.
+core_library="$(readlink /usr/lib/libxkbcommon.so.0 || true)"
+x11_library="$(readlink /usr/lib/libxkbcommon-x11.so.0 || true)"
+matching_library="$HOME/.local/lib/rice-smplayer/libxkbcommon-x11.so.${core_library#libxkbcommon.so.}"
+if [[ -n "$core_library" && "$x11_library" != "${matching_library##*/}" && -f "$matching_library" ]]; then
+    export LD_PRELOAD="$matching_library${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+
+exec /usr/bin/smplayer "$@"

@@ -2,16 +2,21 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+pi_only=false
+if [[ "${1:-}" == "--pi-only" ]]; then
+  pi_only=true
+  shift
+fi
 requested_platform="${1:-}"
 if [[ "$requested_platform" == "macos" || "$requested_platform" == "linux" ]]; then
   shift
 elif [[ -n "$requested_platform" ]]; then
-  echo "Usage: $0 [macos|linux]" >&2
+  echo "Usage: $0 [--pi-only] [macos|linux]" >&2
   exit 2
 fi
 
 if [[ $# -gt 0 ]]; then
-  echo "Usage: $0 [macos|linux]" >&2
+  echo "Usage: $0 [--pi-only] [macos|linux]" >&2
   exit 2
 fi
 
@@ -145,6 +150,39 @@ install_layer() {
   done < <(find "$source_dir" \( -type f -o -type l \) -print0)
 }
 
+install_pi_preferences() {
+  local settings_path=".pi/agent/settings.json"
+  local merged_settings
+  merged_settings="$(mktemp)"
+  if ! python3 - "$HOME/$settings_path" > "$merged_settings" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+if not isinstance(settings, dict):
+    raise SystemExit(f"Pi settings must be a JSON object in {path}")
+settings.update(
+    theme="eva-01",
+    quietStartup=True,
+    showHardwareCursor=True,
+    hideThinkingBlock=True,
+)
+settings.setdefault("fullscreenWheelScrollLines", "auto")
+print(json.dumps(settings, indent=2, ensure_ascii=False))
+PY
+  then
+    rm -f "$merged_settings"
+    return 1
+  fi
+
+  if ! cmp -s "$merged_settings" "$HOME/$settings_path"; then
+    install_file "$merged_settings" "$settings_path"
+  fi
+  rm -f "$merged_settings"
+}
+
 install_codex_shell_integration() {
   local startup_file
   local source_line='. "$HOME/.config/eva/codex-shell.sh"'
@@ -206,6 +244,14 @@ install_eva_virtual_click() {
   rm -rf "$build_dir"
 }
 
+if "$pi_only"; then
+  while IFS= read -r -d '' source_path; do
+    install_file "$source_path" "${source_path#"$COMMON_DIR"/}"
+  done < <(find "$COMMON_DIR/.pi" \( -type f -o -type l \) -print0)
+  install_pi_preferences
+  exit
+fi
+
 if [[ "$platform" == "linux" && -f "$HOME/.local/bin/noctalia" \
   && ! -e "$HOME/.local/libexec/noctalia-eva" ]] \
   && [[ "$(head -c 4 "$HOME/.local/bin/noctalia" | od -An -tx1 | tr -d ' \n')" == "7f454c46" ]]; then
@@ -216,6 +262,7 @@ fi
 install_layer "$COMMON_DIR" yes
 install_layer "$PLATFORM_DIR" no
 install_codex_shell_integration
+install_pi_preferences
 
 if [[ "$platform" == "linux" ]]; then
   "$ROOT_DIR/scripts/configure-sudo-session.sh"

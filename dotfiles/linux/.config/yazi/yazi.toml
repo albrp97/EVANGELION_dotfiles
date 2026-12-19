@@ -29,7 +29,7 @@ open = [
   { run = 'xdg-open %s', orphan = true, desc = "Open" }
 ]
 video = [
-  { run = 'uwsm app -- smplayer %s', orphan = true, desc = "SMPlayer" }
+  { run = 'uwsm app -- rice-open-smplayer %s', orphan = true, desc = "SMPlayer" }
 ]
 reveal = [
   { run = 'dolphin --select %s1', orphan = true, desc = "Reveal in Dolphin" }
