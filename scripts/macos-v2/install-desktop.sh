@@ -7,6 +7,7 @@ COMMON_YAZI_DIR="$ROOT_DIR/dotfiles/common/.config/yazi"
 COMMON_STARSHIP_CONFIG="$ROOT_DIR/dotfiles/common/.config/starship.toml"
 COMMON_FASTFETCH_LOGO="$ROOT_DIR/dotfiles/common/.config/fastfetch/eva01-logo.txt"
 COMMON_HUSHLOGIN="$ROOT_DIR/dotfiles/common/.hushlogin"
+COMMON_DIR="$ROOT_DIR/dotfiles/common"
 VSCODE_SETTINGS_SOURCE="$ROOT_DIR/dotfiles/macos/Library/Application Support/Code/User/settings.json"
 VSCODE_KEYBINDINGS_SOURCE="$ROOT_DIR/dotfiles/macos/Library/Application Support/Code/User/keybindings.json"
 VSCODE_EXTENSION_SOURCE="$ROOT_DIR/dotfiles/common/.vscode/extensions/macbook-linux-rice-eva01-pastel-0.1.0"
@@ -61,7 +62,10 @@ install_file() {
   local temp_path
 
   if [[ -e "$target_path" || -L "$target_path" ]]; then
-    if [[ -f "$target_path" && ! -L "$target_path" ]] && cmp -s "$source_path" "$target_path"; then
+    if [[ -L "$source_path" && -L "$target_path" && "$(readlink "$source_path")" == "$(readlink "$target_path")" ]]; then
+      return
+    fi
+    if [[ ! -L "$source_path" && -f "$target_path" && ! -L "$target_path" ]] && cmp -s "$source_path" "$target_path"; then
       return
     fi
     backup_target "$target_path" "$relative_path"
@@ -69,7 +73,12 @@ install_file() {
 
   mkdir -p "$(dirname "$target_path")"
   temp_path="$(mktemp "${target_path}.tmp.XXXXXX")"
-  cp -p "$source_path" "$temp_path"
+  if [[ -L "$source_path" ]]; then
+    rm -f "$temp_path"
+    cp -P "$source_path" "$temp_path"
+  else
+    cp -p "$source_path" "$temp_path"
+  fi
   mv -f "$temp_path" "$target_path"
 }
 
@@ -140,6 +149,31 @@ done < <(find "$COMMON_YAZI_DIR" -type f -print0)
 install_file "$COMMON_STARSHIP_CONFIG" ".config/starship.toml"
 install_file "$COMMON_FASTFETCH_LOGO" ".config/fastfetch/eva01-logo.txt"
 install_file "$COMMON_HUSHLOGIN" ".hushlogin"
+for relative_path in \
+  .config/eva/codex-shell.sh \
+  .config/fish/functions/codex.fish \
+  .local/bin/codex-classic \
+  .local/bin/codex-eva \
+  .local/bin/eva-codex-statusline \
+  .codex/themes/eva-01.tmTheme; do
+  install_file "$COMMON_DIR/$relative_path" "$relative_path"
+done
+
+codex_source_line='. "$HOME/.config/eva/codex-shell.sh"'
+for startup_file in .bashrc .zshrc; do
+  if [[ -f "$HOME/$startup_file" ]] && ! grep -Fxq "$codex_source_line" "$HOME/$startup_file"; then
+    backup_target "$HOME/$startup_file" "$startup_file"
+    printf '\n%s\n' "$codex_source_line" >> "$HOME/$startup_file"
+  fi
+done
+
+codex_target="$HOME/.local/bin/codex"
+native_codex="$HOME/.codex/packages/standalone/current/bin/codex"
+if [[ -L "$codex_target" && "$(readlink "$codex_target")" == "codex-eva" && -x "$native_codex" ]]; then
+  backup_target "$codex_target" ".local/bin/codex"
+  ln -sfn "$native_codex" "$codex_target"
+fi
+
 install_file "$VSCODE_SETTINGS_SOURCE" "Library/Application Support/Code/User/settings.json"
 install_file "$VSCODE_KEYBINDINGS_SOURCE" "Library/Application Support/Code/User/keybindings.json"
 while IFS= read -r -d '' source_path; do

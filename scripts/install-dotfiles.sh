@@ -169,6 +169,9 @@ settings.update(
     showHardwareCursor=True,
     hideThinkingBlock=True,
 )
+settings.setdefault("defaultProvider", "openai-codex")
+settings.setdefault("defaultModel", "gpt-6.2-sol")
+settings.setdefault("defaultThinkingLevel", "low")
 settings.setdefault("fullscreenWheelScrollLines", "auto")
 print(json.dumps(settings, indent=2, ensure_ascii=False))
 PY

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Open Pi's parallel conversation workspace in this terminal. Plain `pi` is unchanged.
+set -euo pipefail
+
+pi_bin="${EVA_PI_BIN:-$(command -v pi || true)}"
+if [[ -z "$pi_bin" || ! -x "$pi_bin" ]]; then
+  echo 'eva-pi: Pi is not on PATH.' >&2
+  exit 127
+fi
+
+# Leave scripts and Pi's maintenance commands alone.
+if [[ ! -t 0 || ! -t 1 || -n "${TMUX:-}" ]]; then exec "$pi_bin" "$@"; fi
+case "${1:-}" in
+  auth|mcp|install|remove|uninstall|update|list|config) exec "$pi_bin" "$@" ;;
+esac
+for arg in "$@"; do
+  case "$arg" in
+    --) break ;;
+    -h|--help|-v|--version|-p|--print|--mode|--mode=*|--list-models|--export|--export=*) exec "$pi_bin" "$@" ;;
+  esac
+done
+
+if ! command -v tmux >/dev/null 2>&1; then
+  echo 'eva-pi: install tmux to use the same-terminal workspace, or run plain pi.' >&2
+  exit 127
+fi
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/eva/pi-workspace.tmux.conf"
+if [[ ! -r "$conf" ]]; then
+  echo "eva-pi: workspace configuration not found: $conf" >&2
+  exit 1
+fi
+
+workspace=eva-pi
+mux=(tmux -L "$workspace" -f "$conf")
+if "${mux[@]}" has-session -t "=$workspace" 2>/dev/null; then
+  if (( $# )); then
+    "${mux[@]}" new-window -t "$workspace:" -c "$PWD" -- /usr/bin/env "$pi_bin" "$@"
+  fi
+  exec "${mux[@]}" attach-session -t "=$workspace"
+fi
+exec "${mux[@]}" new-session -s "$workspace" -n Pi -c "$PWD" -- /usr/bin/env "$pi_bin" "$@"

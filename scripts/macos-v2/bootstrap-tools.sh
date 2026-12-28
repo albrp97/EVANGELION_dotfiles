@@ -53,7 +53,7 @@ if ! "$SCRIPT_DIR/disable-legacy-skhd.sh"; then
 fi
 
 echo "Installing the v2 terminal, shell, fetch, file-manager, and macOS integration tools."
-"$brew_bin" install fish starship yazi sevenzip duti tmux ffmpeg imagemagick
+"$brew_bin" install fish starship yazi sevenzip duti tmux terminal-notifier ffmpeg imagemagick
 "$SCRIPT_DIR/install-azure-cli.sh"
 if [[ "${HOMEBREW_NO_INSTALL_FROM_API:-}" == "1" ]]; then
   "$brew_bin" tap homebrew/cask

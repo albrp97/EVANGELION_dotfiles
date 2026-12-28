@@ -53,6 +53,7 @@ PACMAN_PACKAGES=(
   smplayer
   starship
   tmux
+  libnotify
   uwsm
   wl-clipboard
   yazi

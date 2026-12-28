@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { constants } from "node:fs";
+import { constants, statSync } from "node:fs";
 import { open, readFile, realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
@@ -792,7 +792,7 @@ type QuotaResponse = {
   };
 };
 
-function readCodexQuota(signal: AbortSignal): Promise<Map<number, number>> {
+function readCodexQuota(signal: AbortSignal): Promise<Map<number, number> | undefined> {
   return new Promise((resolve) => {
     const process = spawn("codex", ["app-server", "--listen", "stdio://"], {
       stdio: ["pipe", "pipe", "ignore"],
@@ -800,7 +800,7 @@ function readCodexQuota(signal: AbortSignal): Promise<Map<number, number>> {
     });
     const lines = createInterface({ input: process.stdout });
     let finished = false;
-    const finish = (remaining = new Map<number, number>()) => {
+    const finish = (remaining?: Map<number, number>) => {
       if (finished) return;
       finished = true;
       lines.close();
@@ -823,7 +823,8 @@ function readCodexQuota(signal: AbortSignal): Promise<Map<number, number>> {
         send({ id: 1, method: "account/rateLimits/read" });
       } else if (reply?.id === 1 || (reply?.id === 0 && reply.error)) {
         const result = reply.result;
-        const snapshot = result?.rateLimitsByLimitId ? result.rateLimitsByLimitId.codex : result?.rateLimits;
+        const snapshot = result?.rateLimitsByLimitId?.codex ?? result?.rateLimits;
+        if (reply.error || !snapshot) return finish();
         const remaining = new Map<number, number>();
         for (const window of [snapshot?.primary, snapshot?.secondary]) {
           if (window && Number.isFinite(window.usedPercent)) {
@@ -1077,21 +1078,43 @@ class EvaEditor extends CustomEditor {
     super(tui, theme, keybindings);
   }
 
-  insertTextAtCursor(text: string): void {
+  private imageMarker(text: string): string | undefined {
+    const pasted = text.trim();
+    if (!isAbsolute(pasted) || /\p{Cc}/u.test(pasted) || this.getText().trimStart().startsWith("!")) return;
+
+    const path = resolve(pasted);
+    const parent = dirname(path);
     const extensions: Record<string, string> = { ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp", ".gif": "gif" };
-    const format = extensions[extname(text).toLowerCase()];
-    if (format && dirname(text) === tmpdir() && /^pi-clipboard-[\da-f-]{36}\./i.test(basename(text))
-        && !this.getText().trimStart().startsWith("!")) {
-      const id = this.clipboardImages.size + 1;
-      this.clipboardImages.set(id, { path: text, mimeType: `image/${format}` });
-      const { line, col } = this.getCursor();
-      const current = this.getLines()[line] ?? "";
-      text = `${col > 0 && !/\s/.test(current[col - 1]) ? " " : ""}[Image #${id}] `;
-    }
-    super.insertTextAtCursor(text);
+    const format = extensions[extname(path).toLowerCase()];
+    const temp = resolve(tmpdir());
+    const piClipboard = parent === temp && /^pi-clipboard-[\da-f-]{36}\./i.test(basename(path));
+    const riceScreenshot = process.platform === "darwin" && dirname(parent) === temp
+      && /^rice-screenshot\.[\da-z]+$/i.test(basename(parent)) && basename(path) === "region.png";
+    if (!format || (!piClipboard && !riceScreenshot)) return;
+    try {
+      if (!statSync(path).isFile()) return;
+    } catch { return; }
+
+    const id = this.clipboardImages.size + 1;
+    this.clipboardImages.set(id, { path, mimeType: `image/${format}` });
+    const { line, col } = this.getCursor();
+    const current = this.getLines()[line] ?? "";
+    return `${col > 0 && !/\s/.test(current[col - 1]) ? " " : ""}[Image #${id}] `;
+  }
+
+  insertTextAtCursor(text: string): void {
+    super.insertTextAtCursor(this.imageMarker(text) ?? text);
   }
 
   handleInput(data: string): void {
+    // Terminal paste (Cmd+V in Ghostty) delivers screenshot paths as bracketed text.
+    if (data.startsWith("\x1b[200~") && data.indexOf("\x1b[201~") === data.length - 6) {
+      const marker = this.imageMarker(data.slice(6, -6));
+      if (marker) {
+        super.insertTextAtCursor(marker);
+        return;
+      }
+    }
     if (matchesKey(data, "tab") && this.isBusy() && !this.isShowingAutocomplete()) {
       const draft = this.getText().trim();
       const queue = this.actionHandlers.get("app.message.followUp");
@@ -1245,8 +1268,10 @@ export default function eva(pi: ExtensionAPI) {
     const remaining = await readCodexQuota(request.signal);
     if (quotaRequest !== request) return;
     quotaRequest = undefined;
-    quota = remaining;
-    refreshFooter?.();
+    if (remaining !== undefined) {
+      quota = remaining;
+      refreshFooter?.();
+    }
   }
 
   pi.on("session_start", (_event, ctx) => {
@@ -1310,9 +1335,9 @@ export default function eva(pi: ExtensionAPI) {
           const context = `${used} / ${capacityLabel(usage?.contextWindow ?? ctx.model?.contextWindow)}`;
           const throughput = speed === undefined ? "— tok/s" : `~${speed.toFixed(1)} tok/s avg`;
           const limits = ctx.model?.provider === codexProvider
-            ? [300, 10_080].map((minutes) => {
+            ? [300, 10_080].flatMap((minutes) => {
               const remaining = quota.get(minutes);
-              return theme.fg("success", remaining === undefined ? "—" : `${remaining}%`);
+              return remaining === undefined ? [] : [theme.fg("success", `${remaining}%`)];
             })
             : [];
           const fields = [

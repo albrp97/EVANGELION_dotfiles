@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
-import { access, mkdtemp, rm } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, mkdtemp, rm, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { truncateHead } from "@earendil-works/pi-coding-agent";
@@ -13,6 +14,23 @@ const bundledAgent = join(evaData, "agent-browser", "node_modules", ".bin", "age
 const localChrome = join(homedir(), ".local", "bin", "google-chrome");
 const playwrightPackage = join(evaData, "playwright", "node_modules", "playwright-core");
 const runner = fileURLToPath(new URL("./playwright-runner.cjs", import.meta.url));
+
+async function findChrome(): Promise<string> {
+  const macChrome = "Google Chrome.app/Contents/MacOS/Google Chrome";
+  const names = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"];
+  const candidates = [
+    ...(process.platform === "darwin" ? [join("/Applications", macChrome), join(homedir(), "Applications", macChrome)] : []),
+    localChrome,
+    ...names.flatMap((name) => (process.env.PATH ?? "").split(delimiter).filter(Boolean).map((dir) => resolve(dir, name))),
+  ];
+  for (const candidate of candidates) {
+    try {
+      await access(candidate, constants.X_OK);
+      if ((await stat(candidate)).isFile()) return candidate;
+    } catch { /* Try the next installation. */ }
+  }
+  throw new Error("Could not find Google Chrome. Install it in Applications on macOS, or put google-chrome or chromium on PATH.");
+}
 
 export function webUrl(value: string): string {
   let url: URL;
@@ -68,23 +86,24 @@ async function runPlaywright(endpoint: string, targetId: string, code: string, s
   }
 }
 
-export function createChromeSession(profile: string, namespace: string, headed: boolean) {
+export function createChromeSession(namespace: string, mode: { profile: string; headed: boolean } | "attach") {
   let pending: Promise<unknown> = Promise.resolve();
 
   async function command(args: string[], signal?: AbortSignal): Promise<string> {
     signal?.throwIfAborted();
-    const binary = await access(bundledAgent).then(() => bundledAgent, () => "agent-browser");
-    const chrome = await access(localChrome).then(() => localChrome, () => "google-chrome");
+    const binary = await access(bundledAgent, constants.X_OK).then(() => bundledAgent, () => "agent-browser");
+    const connection = mode === "attach" ? ["--auto-connect"] : [
+      "--headed", String(mode.headed), "--no-auto-connect", "--executable-path", await findChrome(), "--profile", mode.profile,
+    ];
     try {
       const { stdout } = await run(binary, [
-        "--namespace", namespace, "--session", "pi", "--headed", String(headed), "--no-auto-connect", "--no-webmcp",
-        "--executable-path", chrome, "--profile", profile, ...args,
-      ], { cwd: profile, signal, timeout: 30_000, maxBuffer: 2 * 1024 * 1024 });
+        "--namespace", namespace, "--session", "pi", "--no-webmcp", ...connection, ...args,
+      ], { cwd: mode === "attach" ? undefined : mode.profile, signal, timeout: 30_000, maxBuffer: 2 * 1024 * 1024 });
       return stripTerminalSequences(stdout).trim();
     } catch (error) {
       if (signal?.aborted) throw signal.reason;
       const failure = error as NodeJS.ErrnoException & { stderr?: string; stdout?: string };
-      const message = failure.code === "ENOENT" ? "Install Google Chrome and agent-browser to use Chrome tools."
+      const message = failure.code === "ENOENT" ? "Could not start agent-browser. Make sure agent-browser is installed and available to Pi."
         : stripTerminalSequences(failure.stderr?.trim() || failure.stdout || "").trim().slice(0, 2_000) || "Chrome did not respond.";
       throw new Error(message);
     }

@@ -164,7 +164,7 @@ export default function (pi: ExtensionAPI) {
     async execute(_id, { action, url, code }, signal) {
       if (!authorization.active) throw new Error("Use /search <request> to authorize page scripting.");
       session ??= mkdtemp(join(tmpdir(), "eva-search-chrome-")).then(async (profile) => {
-        const chrome = createChromeSession(profile, basename(profile), false);
+        const chrome = createChromeSession(basename(profile), { profile, headed: false });
         try {
           await chrome.run(["open", "about:blank"], signal);
           return { profile, chrome };

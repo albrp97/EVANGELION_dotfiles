@@ -113,8 +113,25 @@ Open the session sidebar with **Left** at the start of the draft, **Ctrl+Alt+S**
 or `/sessions`. Sessions are grouped
 by working directory and ordered by recent use. The amber diamond marks the
 open session and a green dot marks a running one. Use the arrow keys to browse,
-**Enter** or a click to resume, **r** to rename, and **Backspace** then **Enter**
-to move a session file to its directory's `.eva-trash` folder. **Right** or **Esc**
+**Enter** or a click to resume, **n** to start a new session, and **r** to rename.
+In Fish, run `pi` to open the same-terminal workspace. In other shells, run
+`eva-pi`. Use `pi -r` in Fish to resume a saved conversation when starting a
+workspace. In the sidebar, **n** starts a fresh conversation and
+**Enter** switches to the selected one without interrupting the previous run.
+Use **Ctrl+B**, then **d**, to detach; run `pi` in Fish to return to the workspace.
+
+The workspace uses a private tmux server with its status bar hidden. In Fish,
+`command pi` bypasses the workspace if you want inline image previews on
+terminals where tmux doesn't support them. Pi sends a desktop notification when a
+successful answer is ready in an unfocused conversation. Run
+`/sessions notify-test` to check desktop delivery. On macOS, allow
+**terminal-notifier** in System Settings → Notifications. On Linux, Pi uses
+`notify-send` from `libnotify`.
+
+**Backspace** then **Enter** moves the selected session to its directory's
+`.eva-trash` folder. Trashing the open session also starts a fresh one.
+From the composer, use `/sessions new` or `/sessions trash-current`.
+**Right** or **Esc**
 closes it. If you click back into the composer, **Right** closes the sidebar at
 the end of the draft.
 
@@ -134,11 +151,21 @@ and findings again.
 It opens pages in a temporary headless Chrome profile that closes after the
 request. Ordinary prompts can continue to use `codex_web` for lookups.
 
-Use `/browser <task>` when you want to watch Pi interact with a page in Chrome.
-Bare `/browser` opens the window for manual use. Pi loads the browser tool only
-for requests sent with `/browser <task>`. `/browser close` closes the window. Chrome uses a dedicated
-profile in Pi's agent directory so sign-ins persist across launches. This command
-requires Google Chrome and `agent-browser` available to Pi.
+On macOS or Linux, `/browser` connects to your running Chrome so it can use
+existing tabs and sign-ins. In Chrome 144 or later, open
+`chrome://inspect/#remote-debugging`, enable remote debugging, and approve
+Chrome's connection prompt when Pi connects. Bare `/browser` checks the
+connection; `/browser <task>` grants Pi browser control for that request.
+`/browser close` disconnects Pi without quitting Chrome. Disable remote debugging
+in Chrome when you no longer need it. On macOS, if Chrome shows the server
+running but Pi reports that access is blocked, allow **Google Chrome** access
+for your terminal app (e.g. Ghostty) in **System Settings → Privacy & Security
+→ Files & Folders**, then retry `/browser`.
+
+Both modes require `agent-browser`. For the isolated `/search` browser, Pi
+looks for Chrome in the macOS Applications folders, then checks
+`~/.local/bin/google-chrome` and Chrome or Chromium on `PATH`.
+
 Its JavaScript and Playwright actions run in the selected tab. JavaScript
 evaluates directly in the page. A Playwright snippet is an async function
 body with the `page` object ready to use, such as `return await page.title()`.
@@ -147,6 +174,11 @@ Both commands use the same local Playwright runtime installation:
 ```sh
 npm install --prefix "$HOME/.local/share/eva/playwright" --ignore-scripts playwright-core@1.66.1
 ```
+
+Paste a copied screenshot with `Ctrl+V` inside Pi on macOS or Linux. In macOS
+Ghostty, `Cmd+V` also works for screenshots from the rice region shortcut. Pi
+shows an `[Image #1]` marker and a thumbnail in image-capable terminals, and
+attaches the image when you send the prompt.
 
 Use `/desktop <task>` to work across desktop applications. Pi loads the tool
 and instructions for the current OS for that request only. It reads app

@@ -9,7 +9,8 @@ grid cell.
 
 | Action | Shortcut |
 | --- | --- |
-| Close focused window | `Command+Q` or `Command+Esc` |
+| Quit the active app | `Command+Q` |
+| Close focused window | `Command+Esc` or `HyprMod+Q` |
 | Focus left/right/up/down | `Command+Arrow` |
 | Move focused window left/right/up/down | `Command+Shift+Arrow` |
 | Cycle windows | `Option+Tab` |

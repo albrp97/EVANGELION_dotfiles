@@ -4,11 +4,17 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    tomllib = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib" / "eva-statusline"))
 from eva_format import context_label, directory_label
@@ -79,6 +85,21 @@ def rate_limit_labels(account):
         break
 
 
+def compaction_limit():
+    if tomllib is None:
+        return None
+    config_dir = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    try:
+        with (config_dir / "config.toml").open("rb") as config_file:
+            config = tomllib.load(config_file)
+        limit = config.get("model_auto_compact_token_limit")
+        if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0:
+            return limit
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 class StatusLine:
     def __init__(self):
         self.speeds = OrderedDict()
@@ -92,6 +113,10 @@ class StatusLine:
         directory = thread.get("workspace", {}).get("cwd")
         usage = thread.get("usage", {})
         context = usage.get("context", {})
+        if limit := compaction_limit():
+            context = {**context, "context_window_size": limit}
+            if context.get("used_tokens") is None:
+                context["used_percentage"] = None
         tokens = (usage.get("total") or {}).get("output_tokens")
 
         average = None

@@ -54,6 +54,7 @@ FORMULAE=(
   btop
   neovim
   tmux
+  terminal-notifier
   lazygit
   yazi
   ffmpeg

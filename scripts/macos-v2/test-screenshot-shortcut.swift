@@ -101,4 +101,13 @@ else {
     fatalError("The selected image was not copied to the clipboard.")
 }
 
+guard
+    let path = pasteboard.string(forType: .string),
+    let png = pasteboard.data(forType: .png),
+    let fileData = try? Data(contentsOf: URL(fileURLWithPath: path)),
+    fileData == png
+else {
+    fatalError("The pasted path must point to the captured PNG.")
+}
+
 print("Interactive region copied to the clipboard: \(bitmap.pixelsWide)x\(bitmap.pixelsHigh).")

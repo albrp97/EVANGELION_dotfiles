@@ -27,12 +27,12 @@ accordion-padding = 24
 preset = 'qwerty'
 
 [gaps]
-inner.horizontal = 10
-inner.vertical = 10
-outer.left = 10
-outer.bottom = 10
-outer.right = 10
-outer.top = 12
+inner.horizontal = 14
+inner.vertical = 14
+outer.left = 9
+outer.bottom = 9
+outer.right = 9
+outer.top = 10
 
 [mode.main.binding]
 cmd-esc = 'close'
@@ -99,7 +99,6 @@ cmd-shift-right = 'move right'
 
 cmd-equal = 'resize smart +80'
 cmd-minus = 'resize smart -80'
-cmd-q = 'close'
 
 # Right Command becomes Command+Option+Control when the optional Karabiner rule is enabled.
 cmd-alt-ctrl-esc = 'close'

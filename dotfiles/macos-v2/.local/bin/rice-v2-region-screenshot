@@ -6,5 +6,28 @@ if [[ "$#" -ne 0 ]]; then
   exit 64
 fi
 
-/usr/sbin/screencapture -i -s -c -x
+# Ghostty pastes text into the Codex composer, which recognizes image paths.
+# Use the per-user temporary directory so macOS can reclaim old captures.
+capture_dir="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/rice-screenshot.XXXXXXXX")"
+image="$capture_dir/region.png"
+trap 'rm -rf -- "$capture_dir"' EXIT
+/usr/sbin/screencapture -i -s -x -t png "$image"
+[[ -s "$image" ]] || exit 0
+
+/usr/bin/osascript -l JavaScript - "$image" <<'JXA'
+ObjC.import('AppKit')
+function run(argv) {
+    const path = argv[0]
+    const png = $.NSData.dataWithContentsOfFile(path)
+    const item = $.NSPasteboardItem.alloc.init
+    if (!png.length || !item.setDataForType(png, $.NSPasteboardTypePNG) ||
+        !item.setStringForType(path, $.NSPasteboardTypeString)) {
+        throw Error('Could not prepare screenshot for pasting')
+    }
+    const board = $.NSPasteboard.generalPasteboard
+    board.clearContents
+    if (!board.writeObjects($.NSArray.arrayWithObject(item))) throw Error('Could not copy screenshot')
+}
+JXA
+trap - EXIT
 /usr/bin/osascript -e 'display notification "Region screenshot copied to clipboard." with title "MacBook Rice v2"'
