@@ -7,6 +7,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { chromeText, createChromeSession } from "./eva-shared/chrome-session.js";
 import { requestTool } from "./eva-shared/request-tool.js";
+import { restore, route, type Route } from "./eva-shared/policy.js";
 
 const parameters = Type.Object({
   question: Type.String({
@@ -51,7 +52,9 @@ function webActivity(item: NonNullable<CodexEvent["item"]>): string {
   }
 }
 
-async function runCodexWeb(question: string, signal: AbortSignal | undefined, onActivity: (line: string) => void) {
+export async function runCodexWeb(question: string, signal: AbortSignal | undefined, onActivity: (line: string) => void, spec: Route) {
+  const model = spec.model.replace(/^openai-codex\//, "");
+  if (!/^[\w][\w.-]*$/.test(model)) throw new Error("Web research requires a Codex CLI model.");
   const cwd = await mkdtemp(join(tmpdir(), "eva-codex-web-"));
   try {
     signal?.throwIfAborted();
@@ -64,9 +67,10 @@ async function runCodexWeb(question: string, signal: AbortSignal | undefined, on
         "--skip-git-repo-check", "--json", "--sandbox", "read-only",
         "--disable", "shell_tool", "--disable", "apps", "--disable", "hooks",
         "--disable", "multi_agent", "--disable", "multi_agent_v2",
-        "-m", "gpt-6-luna", "-c", 'model_reasoning_effort="none"',
+        "-m", model, "-c", `model_reasoning_effort="${spec.effort}"`,
         "-c", 'web_search="live"', "-",
-      ], { cwd, signal, timeout: 90_000, maxBuffer: 8 * 1024 * 1024 }, (error) => {
+      ], { cwd, signal, maxBuffer: 8 * 1024 * 1024 }, (error) => {
+        clearTimeout(stalled);
         if (error?.code === "ENOENT") return reject(new Error("Codex CLI was not found on PATH."));
         if (signal?.aborted) return reject(signal.reason);
         if (error?.killed) return reject(new Error("Codex web lookup timed out."));
@@ -75,8 +79,12 @@ async function runCodexWeb(question: string, signal: AbortSignal | undefined, on
         resolve(answer.trim());
       });
 
+      // Stop an unresponsive process, not a long lookup that is still progressing.
+      const stalled = setTimeout(() => child.kill("SIGKILL"), 180_000);
+      stalled.unref();
       const lines = createInterface({ input: child.stdout!, crlfDelay: Infinity });
       lines.on("line", (line) => {
+        stalled.refresh();
         let event: CodexEvent;
         try {
           event = JSON.parse(line) as CodexEvent;
@@ -111,6 +119,9 @@ async function runCodexWeb(question: string, signal: AbortSignal | undefined, on
 
 export default function (pi: ExtensionAPI) {
   const authorization = requestTool(pi, "search_page");
+  let web = new AbortController();
+  pi.events.on("eva:stop-web", () => { web.abort(); web = new AbortController(); });
+  pi.on("session_shutdown", () => web.abort());
   let session: Promise<{ profile: string; chrome: ReturnType<typeof createChromeSession> }> | undefined;
 
   async function closeSearchPage() {
@@ -145,12 +156,14 @@ export default function (pi: ExtensionAPI) {
     description: "Use Codex CLI's live web tool to search the public web, open a page or follow a public link, and find text on a page. Returns findings with source links. Send only the public research question and any public URLs needed to answer it.",
     promptSnippet: "Search and read public web pages with Codex, with source links",
     parameters,
-    async execute(_id, { question }, signal, onUpdate) {
+    async execute(_id, { question }, signal, onUpdate, ctx) {
+      const settings = restore(ctx.sessionManager.getBranch());
+      if (settings.delegation === "off") throw new Error("Codex web research requires delegation.");
       const activity: string[] = [];
-      const answer = await runCodexWeb(question.trim(), signal, (line) => {
+      const answer = await runCodexWeb(question.trim(), signal ? AbortSignal.any([signal, web.signal]) : web.signal, (line) => {
         activity.push(line);
         onUpdate?.({ content: [], details: { activity: [...activity] } });
-      });
+      }, route("researcher", ctx, settings));
       return { content: [{ type: "text", text: answer }], details: { activity } };
     },
   });

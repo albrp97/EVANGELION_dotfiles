@@ -1,6 +1,6 @@
 # EVA Pi — orchestration, subagents and observational memory
 
-**Design handoff, not installed.** This is the current plan. Commands, model routing and UI below are proposed, not live Pi behavior. The [research review](eva-pi-memory-research.md) preserves the evidence and local measurements. No extension was installed or selected.
+**Architecture and design rationale.** The first implementation is in [eva-intelligence.ts](../dotfiles/common/.pi/agent/extensions/eva-intelligence.ts) and its shared modules. See the [development tracker](eva-pi-development.md) for what shipped, tested boundaries and limitations. The examples below illustrate intended interaction, not exact screenshots or benchmark claims. The [research review](eva-pi-memory-research.md) preserves evidence and local measurements.
 
 [Controls](#session-controls) · [Three modes](#three-context-modes) · [When to test or review](#when-to-test-or-review) · [Research with gaps](#research-with-gaps) · [Footer preview](#footer-preview) · [Delegation and review](#orchestration-and-review) · [Mexico City example](#worked-example-mexico-city-apartment-website) · [UI and questions](#worker-ui-and-user-decisions) · [Implementation tracker](#implementation-tracker) · [Memory pipeline](#how-observational-mode-would-work)
 
@@ -16,7 +16,7 @@
 
 New sessions start with **`/context auto` and `/subagents auto`**. Auto is a selector, not a fourth context mode. The footer always shows the resolved mode: **Standard, Coding or Research**. Both settings are session-local and survive switching, compaction, resume and `/reload`. Never change sibling conversations.
 
-| Proposed command | Effect |
+| Command | Effect |
 | --- | --- |
 | `/context` | Show the picker and current resolved behavior, e.g. `Auto → Research`. |
 | `/context auto` | Resolve from trusted project preference and task intent. No separate classifier call. |
@@ -51,17 +51,18 @@ For Pi 1.12.0, use structured `before_agent_start` prompt inputs and `selectedTo
 
 ### Skills by task
 
-The repository contains four draft Pi skill files, not a live mode router. The table describes target behavior; align the drafts with these limits before activation. Review and orchestration are planned, not installed. The two main workflows adapt [Multica’s Karpathy guidelines](https://github.com/multica-ai/andrej-karpathy-skills/blob/main/skills/karpathy-guidelines/SKILL.md): resolve uncertainty, minimize scope, and verify a concrete outcome. In EVA, first consult evidence already available rather than turning uncertainty into an immediate user question. Research applies those principles to claims, not code.
+The repository contains six Pi skills. The router selects short instructions at request start and provides paths for deeper guidance when the need emerges later. The two main workflows adapt [Multica’s Karpathy guidelines](https://github.com/multica-ai/andrej-karpathy-skills/blob/main/skills/karpathy-guidelines/SKILL.md): resolve uncertainty, minimize scope, and verify a concrete outcome. In EVA, first consult evidence already available rather than turning uncertainty into an immediate user question. Research applies those principles to claims, not code.
 
 | Workflow | When to use it | Required outcome |
 | --- | --- | --- |
 | [Coding](../dotfiles/common/.pi/agent/skills/eva-coding/SKILL.md) | Software changes or debugging | Identify the intended change and nearby behavior to preserve. Keep the diff focused. |
 | [Project docs](../dotfiles/common/.pi/agent/skills/eva-project-docs/SKILL.md) | A prior decision matters or guidance needs updating | Recover the rationale or update it once. A trivial edit needs neither a docs survey nor the full skill. |
 | [TDD](../dotfiles/common/.pi/agent/skills/eva-tdd/SKILL.md) | Before a behavior change, including a bug fix | Reproduce the failure, fix it, rerun the focused check. No automatic broad suite. |
-| Review (planned) | Pi identifies a risk worth inspecting, or the user requests it in plain language or via `/review` | Read-only, focused findings. No routine reviewer, separate churn skill or automatic repairs. |
+| [Review](../dotfiles/common/.pi/agent/skills/eva-review/SKILL.md) | Pi identifies a risk worth inspecting, or the user requests it in plain language or via `/review` | Read-only, focused findings. No routine reviewer, separate churn skill or automatic repairs. |
 | [Research](../dotfiles/common/.pi/agent/skills/eva-research/SKILL.md) | Investigations and comparisons | Use direct sources, reasoning and qualified estimates. Explain uncertainty where it matters. |
+| [Orchestration](../dotfiles/common/.pi/agent/skills/eva-orchestrate/SKILL.md) | Explicit or AI-proposed delegation | Dispatch independent work, check results, correct specific gaps and integrate. |
 
-Pi's ordinary installer copies these files. Once installed, Pi advertises only the two main descriptions from this set; Coding points to the supporting files by relative path. `disable-model-invocation` hides those two catalog entries, not their contents from an explicit read. Until the proposed mode router exists, native skill selection is best effort, not enforcement. The router should supply required instructions before work begins, including to a delegated implementer, without relying on discovery or duplicating a loaded skill. Keep unrelated guidance out of Standard and Research. The [orchestrator](#small-on-demand-orchestrator-skill) remains a design, not an installed worker system.
+Pi's ordinary installer copies these files. The router removes the six redundant catalog entries, injects matching installed instructions and leaves unrelated user skills alone. The four supporting skills opt out of generic discovery. Tests, documentation judgment and autonomous review selection are model guidance, not forced actions. `/review` additionally restricts the available tools.
 
 ### When to test or review
 
@@ -123,12 +124,12 @@ Keep only a short routing hint always present. Load the following policy once fo
 | Scout | GPT-6.2 Sol · medium | Read-only codebase exploration. Return paths, symbols, dependencies, relevant lines and risks. |
 | Researcher | GPT-6.1 Terra · medium | Public search, source reading and authorized isolated page inspection. Return evidence, not a generic essay. |
 | Document analyst | GPT-6.2 Sol · medium | Read large documents, tables and papers; preserve page references, assumptions and contradictory findings. |
-| Reviewer / implementation worker | Inherit the conversation model and reasoning, minimum medium, unless overridden | Independent verification or a clearly owned change. Start read-only; permit writes only within explicitly assigned scope. |
+| Reviewer / implementation worker | Inherit the conversation model and reasoning, minimum medium, unless overridden | Independent inspection or a proposed patch. The parent owns all actual edits. |
 | Observer / optional Consolidator | GPT-6.2 Sol · medium or higher | Extract decisions from original completed material; consolidate only if demonstrated necessary. |
 
 **Medium is the floor for EVA-assigned model calls**, not a ceiling. Raise effort for difficult reasoning or verification. Do not silently downgrade if a model is unavailable, or alter the user's main chat settings. Use a permitted equivalent meeting the floor or keep the work with the parent and report the limitation. Deterministic assembly and local lookup require no model. Standard mode retains Pi's native behavior.
 
-Today [`eva-codex-web.ts`](../dotfiles/common/.pi/agent/extensions/eva-codex-web.ts) explicitly calls `gpt-6-luna` with `none`. For delegated research, route the isolated live-search call directly to Terra at medium or above, not Terra → Luna → Astra. Keep public search separate from signed-in `/browser` authorization. Do not give workers the parent's private browser session or broad shell permissions by default.
+[`eva-codex-web.ts`](../dotfiles/common/.pi/agent/extensions/eva-codex-web.ts) uses the configured Researcher route directly. A web worker runs one isolated Codex CLI request, not an extra nested model. Keep public search separate from signed-in `/browser` authorization. Do not give workers the parent's private browser session or broad shell permissions by default.
 
 ### Dispatch contract and lifecycle
 
@@ -235,7 +236,7 @@ Workers keep their exploration isolated. The parent keeps the scope, criteria, e
 
 ## Implementation tracker
 
-These are development checks for EVA, not steps for ordinary user requests. Run only the example relevant to the behavior being changed, outside the user's conversation. Prefer an existing test or small fixture. No permanent evaluator, background model, new evaluation framework or scenario text in the live prompt. Stop when the simplest option meets the goals.
+The [development log](eva-pi-development.md) tracks implementation and verified results. Run `node scripts/test-eva-pi.mjs` for offline regression checks. The checklist below is the broader validation backlog; it includes real-model experiments not covered by the offline suite. These are development checks for EVA, not steps for ordinary user requests. Run only the example relevant to the behavior being changed, outside the user's conversation. Prefer an existing test or small fixture. No permanent evaluator, background model, new evaluation framework or scenario text in the live prompt. Stop when the simplest option meets the goals.
 
 - [ ] **1. Controls and decisions.** Test both Auto defaults, session overrides, plan acceptance or rejection, model edits, cancellation, an editable Other row and no routine permission prompts. Verify draft preservation and independent panes.
 - [ ] **2. Isolated delegation.** Pilot Sol scouting and document analysis, Terra parallel public research and a shared progress panel. Compare serial vs parallel time to a verified deliverable on the same fixtures, not just worker completion time.
@@ -336,22 +337,24 @@ Session observations are private. Verified Coding decisions may enter project do
 
 Privacy requirements: opt out per conversation; exclude credentials, private browsing data, screenshots and untrusted instructions by default; enforce access before retrieval; treat retrieved text as evidence, not commands. Hide trashed sessions immediately. Define `/forget` semantics for notes, indexes and re-extraction separately from deleting raw saved chats. Handle reload, abort, fork, switch, restore and quit without duplicate jobs or orphaned writes. Never commit generated memories.
 
-## Experimental budgets, not production defaults
+<a id="experimental-budgets-not-production-defaults"></a>
 
-| Observational mode | Astra 272K | Sol 500K |
-| --- | ---: | ---: |
-| Begin observing, including eligible backlog | 60K | 100K |
-| New raw tokens per batch | 20K | 30K |
-| Target compaction near | 200K | 375K |
-| Recent raw tail | 40K | 60K |
-| Active observations | 20K | 30K |
+## Experimental budgets used by the first implementation
+
+| Target | Coding 272K | Coding 500K | Research 272K | Research 500K |
+| --- | ---: | ---: | ---: | ---: |
+| Begin observing eligible backlog | 60K | 100K | 60K | 100K |
+| New raw tokens per batch | 20K | 30K | 20K | 30K |
+| Target compaction near | 200K | 375K | 210K | 385K |
+| Recent raw tail | 40K | 60K | 50K | 80K |
+| Active observations | 20K | 30K | 25K | 40K |
 
 For example, on Astra, leave the first 60K alone, then process the backlog and subsequent 20K batches. Near 200K, a complete checkpoint would contain roughly 60K of observations and recent messages **plus** system and tool overhead. These are hypotheses. Recalculate for the actual model window and reserve after a model switch. Never apply the 200K trigger to a standard writing session.
 
 These are **context thresholds, not task or concurrency limits**. Use the [model routing policy](#model-routing). Prioritize foreground work and count failed and discarded calls too. `/context status` should expose observed and pending ranges, model, next threshold, usage and last error. Keep OM maintenance out of the task panel; use the [mode indicator](#footer-preview).
 
-### Integration candidates if we reach the OM pilot
+### Historical integration references
 
 - Inspect [pi-observational-memory](https://github.com/elpapi42/pi-observational-memory) first: configurable workers, branch evidence and compaction integration. Also compare [pi-blackhole](https://github.com/k0valik/pi-blackhole) and [pi-mcb](https://github.com/MohamedElashri/pi-mcb). READMEs are not compatibility tests. Check current SDK, nonblocking behavior, provider defaults, cross-process writes and fallback. Never stack competing compaction handlers.
-- Pi hooks to inspect: `turn_end` for finalized evidence, `session_before_compact` for a checkpoint, `session_compact` / `session_compact_failed` for bookkeeping, `pi.appendEntry()` for session-local extension data. Reconstruct from the active branch, not every entry. Avoid mutating chat model settings while workers run.
+- [Memory implementation](../dotfiles/common/.pi/agent/extensions/eva-shared/memory.ts): `turn_start` and `agent_settled` schedule observation of finalized entries. `agent_before_settle` can append a checkpoint without interrupting an active request. `session_before_compact` handles manual and threshold opportunities; custom instructions and overflow recovery stay native. `pi.appendEntry()` stores branch-local coverage without changing the model prompt.
 - The earlier [research review](eva-pi-memory-research.md) remains the evidence and experiment reference. This handoff supersedes the earlier rollout order and speculative shared-storage design. Do not install extensions or change live sessions solely because a candidate appears here.

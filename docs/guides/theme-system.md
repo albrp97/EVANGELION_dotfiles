@@ -97,11 +97,32 @@ when the previous file contents are available.
 File reads, searches, directory listings, and todo updates show one-line
 summaries. Open **Show details** to inspect the returned content.
 Folding a result changes its display, not what the model remembers. The
-[proposed orchestration and memory plan](../eva-pi-memory.md) describes the
-[worker panel and question picker](../eva-pi-memory.md#worker-ui-and-user-decisions),
-[footer previews for Standard, Coding and Research](../eva-pi-memory.md#footer-preview),
-and the planned `/context` and `/subagents` controls. These are not installed
-features. See also the [context research](../eva-pi-memory-research.md).
+[EVA assistant design](../eva-pi-memory.md) describes the intent behind the
+[worker panel and question picker](../eva-pi-memory.md#worker-ui-and-user-decisions).
+See the [development log](../eva-pi-development.md) for verified behavior, boundaries and rollback.
+
+Use `/context` to select **Auto** (default), **○ Standard**, ** Coding** or
+**✦ Research** for this conversation. Auto uses local intent rules, not a second
+model. Short follow-ups retain the previous mode. `/context status` shows the
+reason, last skills/tools, coverage and thresholds. `/context standard` keeps
+native Pi compaction and stops background observation. It does not erase history.
+`/review [target]` in Coding or Auto runs a read-only review of the target or the
+current staged and unstaged changes. A normal implementation request can use the
+same review guidance for a particular risk without a separate reviewer.
+
+Coding and Research can send eligible batches to a background model after the
+engagement threshold. Use Standard for sensitive work. The footer shows `↻`
+while observing, `≡` for an EVA checkpoint, and `…` for native compaction.
+`/compact <instructions>` always uses Pi's own summarizer. Session-local notes
+stay in Pi's JSONL, not in generated project files.
+
+`/subagents auto` offers a plan for AI-proposed work; direct parallel requests
+already authorize dispatch. `/subagents on` skips proposals. `/subagents off`
+cancels active delegation and disables model-backed web lookup, not memory.
+Use `/subagents models` to choose role defaults or `/subagents status` to see
+routes and activity. Workers share the todo corner panel. Expand tool output
+for details. The parent applies edits; local workers cannot run a shell or
+spawn agents. Cancel a choice with Esc, or pick **Other…** to type an answer.
 
 The working indicator displays elapsed time and the key to interrupt the run.
 While Pi is working, press **Tab** to queue the draft as a follow-up. Tab
@@ -168,8 +189,8 @@ parent, and **Enter** opens a fresh Pi session in the selected directory.
 Pi can choose to search the web or read a public page from a normal prompt.
 Use `/search <question or URL>` to explicitly request a lookup. The
 `codex_web` tool uses the installed Codex CLI and its existing ChatGPT login.
-It runs one additional Codex turn on Luna with reasoning off and returns
-findings with source links.
+It uses the Researcher route (Terra medium by default) in an ephemeral
+Codex turn and returns findings with source links. Only send public queries.
 The Web row shows activity while the lookup runs. Expand it to see the lookup
 and findings again.
 

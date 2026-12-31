@@ -1401,14 +1401,17 @@ export default function eva(pi: ExtensionAPI) {
               return remaining === undefined ? [] : [theme.fg("success", `${remaining}%`)];
             })
             : [];
+          const extensionStatuses = data.getExtensionStatuses();
+          const mode = extensionStatuses.get("eva-context");
           const fields = [
             theme.fg("accent", model),
             theme.fg("accent", cwd),
+            ...(mode ? [mode] : []),
             theme.fg("success", context),
             ...limits,
             theme.fg("warning", throughput),
           ];
-          const statuses = [...data.getExtensionStatuses().values()].join("  ");
+          const statuses = [...extensionStatuses].filter(([key]) => key !== "eva-context").map(([, value]) => value).join("  ");
           const rows = footerRows(fields, width);
           if (statuses) rows.push(truncateToWidth(`  ${statuses}`, width));
           return rows;

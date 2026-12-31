@@ -108,6 +108,10 @@ export default function (pi: ExtensionAPI): void {
     refresh();
   };
 
+  pi.events.on("eva:workers", rows => {
+    if (Array.isArray(rows)) overlay?.setWorkers(rows);
+  });
+
   registerTodoWriteTool(pi, { onCommit: refresh });
   registerTodoUpdateTool(pi, { onCommit: refresh });
   registerTodoReadTool(pi);
