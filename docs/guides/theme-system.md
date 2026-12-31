@@ -96,12 +96,24 @@ The `write` tool uses the same disclosure and shows added and removed lines
 when the previous file contents are available.
 File reads, searches, directory listings, and todo updates show one-line
 summaries. Open **Show details** to inspect the returned content.
+Folding a result changes its display, not what the model remembers. The
+[proposed orchestration and memory plan](../eva-pi-memory.md) describes the
+[worker panel and question picker](../eva-pi-memory.md#worker-ui-and-user-decisions),
+[footer previews for Standard, Coding and Research](../eva-pi-memory.md#footer-preview),
+and the planned `/context` and `/subagents` controls. These are not installed
+features. See also the [context research](../eva-pi-memory-research.md).
+
 The working indicator displays elapsed time and the key to interrupt the run.
 While Pi is working, press **Tab** to queue the draft as a follow-up. Tab
 continues to select suggestions when the autocomplete menu is open.
 Pasted images appear as thumbnails above the composer in terminals with
-image support. Fullscreen wheel scrolling moves through the transcript in
-small steps.
+image support. Fullscreen wheel input is paced across Pi, including menus and
+the session sidebar. Short gestures move one line at a time. Sustained fast
+scrolling ramps up to three lines per frame in text views only. Slowing down
+or reversing direction immediately restores precision.
+In fullscreen Pi, single-click an underlined web link or a linked URL to open
+it in the system browser (Zen). Drag to select text instead. Pi keeps the link
+target even if the tmux workspace starts before a terminal attaches.
 Pi's slash commands and model picker use Pi's own workflows.
 
 The bundled `@nguyenquangthai/pi-todo` extension shows a compact checklist in the
@@ -111,22 +123,36 @@ work. Use `/todo` or `/todos` to reopen the list after the widget disappears.
 
 Open the session sidebar with **Left** at the start of the draft, **Ctrl+Alt+S**,
 or `/sessions`. Sessions are grouped
-by working directory and ordered by recent use. The amber diamond marks the
-open session and a green dot marks a running one. Use the arrow keys to browse,
+by working directory and ordered by recent use. A lavender highlight and
+pulsing left rail follow the row you’re browsing. The amber `❯` stays beside
+the open conversation. Three green dots light up in sequence while a session
+is working. **Bold green names** mark unread answers until you open them;
+moving the highlight alone does not clear them. Use the arrow keys to browse,
 **Enter** or a click to resume, **n** to start a new session, and **r** to rename.
 In Fish, run `pi` to open the same-terminal workspace. In other shells, run
 `eva-pi`. Use `pi -r` in Fish to resume a saved conversation when starting a
 workspace. In the sidebar, **n** starts a fresh conversation and
 **Enter** switches to the selected one without interrupting the previous run.
-Use **Ctrl+B**, then **d**, to detach; run `pi` in Fish to return to the workspace.
+`/reload` reloads every open conversation in this workspace.
+Busy conversations reload after they finish answering. `/quit` stops active runs
+and exits all Pi sessions in the workspace without deleting saved conversations.
+To leave them running instead, press **Ctrl+B**, then **d**; run `pi` in Fish to return.
 
 The workspace uses a private tmux server with its status bar hidden. In Fish,
 `command pi` bypasses the workspace if you want inline image previews on
-terminals where tmux doesn't support them. Pi sends a desktop notification when a
-successful answer is ready in an unfocused conversation. Run
-`/sessions notify-test` to check desktop delivery. On macOS, allow
-**terminal-notifier** in System Settings → Notifications. On Linux, Pi uses
-`notify-send` from `libnotify`.
+terminals where tmux doesn't support them. Pi sends a desktop notification for
+every successful final answer, even while the conversation is focused. The title
+uses the session name or, for unnamed conversations, a short excerpt of the
+first message. Use **r** in the sidebar to choose a different name. Run
+`/sessions notify-test` to test the desktop notice. Notifications never replace
+the terminal prompt.
+
+On macOS, the installer creates a Pi-branded copy of Homebrew's
+`terminal-notifier` in `~/.local/share/eva/notifications/Pi.app`. To rebuild it,
+run `scripts/install-pi-notifier.sh`. Under System Settings → Notifications → Pi,
+allow notifications and set Show Previews to **When Unlocked** to see names.
+If alerts appear only in history, add **Pi** under System Settings → Focus →
+your active Focus → Allowed Apps. On Linux, Pi uses `notify-send` from `libnotify`.
 
 **Backspace** then **Enter** moves the selected session to its directory's
 `.eva-trash` folder. Trashing the open session also starts a fresh one.

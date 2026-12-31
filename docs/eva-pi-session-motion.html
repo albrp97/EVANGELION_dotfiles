@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVA Pi · Session indicators</title>
+<style>
+  :root {color-scheme:dark; --ink:#f2eaff; --accent:#c4a7e7; --muted:#b9a7d9; --dim:#9a86b8; --amber:#f6c177; --green:#a3d977; --bg:#181326}
+  * {box-sizing:border-box}
+  body {margin:0; color:var(--ink); background:var(--bg); font:16px/1.4 'Liga SFMono Nerd Font',Menlo,'DejaVu Sans Mono',monospace}
+  main {width:min(100%,850px); margin:auto; padding:24px}
+  header,footer,nav {display:flex; flex-wrap:wrap; gap:10px 24px; align-items:center}
+  header {justify-content:space-between; margin-bottom:18px}
+  h1 {margin:0; font-size:20px; letter-spacing:-.03em}
+  header span {font-size:13px; color:var(--muted)}
+  #grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px}
+  section {min-width:0; border-radius:12px; overflow:hidden; background:#241c37; border:1px solid #48395f}
+  h2 {margin:0; font-size:15px; font-weight:500; line-height:42px; padding:0 16px}
+  h2 strong {color:var(--amber); margin-right:12px}
+  .list {padding:12px 12px 14px; background:linear-gradient(110deg,#493960,#392f50); font-size:20px}
+  .heading,.folder {padding-left:9px; line-height:30px}
+  .heading {color:var(--accent); font-weight:bold}
+  .folder {color:var(--muted); font-size:16px; margin-bottom:5px}
+  button {font:inherit; border:none; color:inherit; cursor:pointer; padding:0; background:none}
+  button:focus-visible {outline:2px solid var(--accent); outline-offset:1px}
+  .row.sel:focus-visible {outline:none}
+  .row {display:grid; grid-template-columns:1.75em 1.1em 2.45em auto; align-items:center; width:100%; height:34px; text-align:left; position:relative}
+  .cursor,.open,.work {text-align:center; line-height:1; white-space:nowrap; color:var(--dim)}
+  .cursor {color:var(--accent)}
+  .open {color:var(--amber); font-size:.9em}
+  .work.run {color:var(--green)}
+  .name {white-space:nowrap; z-index:1; justify-self:start; position:relative}
+  .sel .name {color:var(--accent)}
+  .row.unread .name {font-weight:bold; color:var(--green)}
+  .a .sel {background:linear-gradient(90deg,#684f8d,#53406d)}
+  .a .sel:before {content:''; position:absolute; inset:0 auto 0 0; width:4px; background:var(--beam)}
+  .a .run {font:23px/1 'Apple Braille','DejaVu Sans Mono','Segoe UI Symbol',monospace}
+  .b .run span,.d .run span {display:inline-block; width:.6em; text-align:center}
+  .b .run span {vertical-align:bottom; font-family:'DejaVu Sans Mono',Menlo,monospace}
+  .b .cursor {font-size:23px; font-weight:bold}
+  .b .sel {background:#302346}
+  .c .sel .name:before,.c .sel .name:after {position:absolute; color:var(--beam); font-weight:normal}
+  .c .sel .name:before {content:'['; left:-.7em}
+  .c .sel .name:after {content:']'; right:-.7em}
+  .c .run {font:24px/1 'Apple Symbols','DejaVu Sans','Segoe UI Symbol',sans-serif; transform:translateX(-.2em)}
+  .d .sel .name {background:var(--beam); color:#251835; font-weight:bold; box-shadow:-.45em 0 var(--beam),.45em 0 var(--beam)}
+  .d .sel.unread .name {background:#302346; color:var(--green); box-shadow:-.45em 0 #302346,.45em 0 #302346}
+  .d .run {font-size:17px; transform:translateX(-.36em)}
+  footer {font-size:14px; color:var(--muted); padding-top:18px; justify-content:space-between}
+  footer b {color:var(--accent)} footer .on {color:var(--amber)} footer .new {color:var(--green)}
+  nav {padding-top:24px; color:var(--muted); font-size:14px}
+  nav button {border:1px solid #72588d; border-radius:6px; padding:6px 12px; color:var(--ink)}
+  nav button:hover {background:#423259}
+  @media(max-width:720px) {#grid{grid-template-columns:1fr} main{padding:14px} .list{font-size:18px}}
+  @media(prefers-reduced-motion:reduce) { .row{transition:none} }
+</style>
+<main>
+  <div id="preview">
+    <header><h1>EVA <span>/</span> Sessions</h1><span>Working + selection · motion study</span></header>
+    <div id="grid"></div>
+    <footer><span><b>Lavender</b> · selection</span><span><b class="on">Amber</b> · open</span><span><b class="new">Green icon</b> · working</span><span><b class="new">Bold green</b> · unread</span></footer>
+  </div>
+  <nav><button id="pause">Pause</button><button id="auto">Auto-select: on</button>Click a row or use ↑ ↓ to move the selection.</nav>
+</main>
+<script>
+  const designs = ['Orbit + light rail','Wave + twin chevrons','Eclipse + brackets','Comet + inverse label'];
+  const names = ['Custom','travel','MasterIA','Writer'];
+  const markers = ['◆','▸','◎','❯'];
+  const grid = document.getElementById('grid');
+  grid.innerHTML = designs.map((title,i) => `<section class="${'abcd'[i]}">
+    <h2><strong>${'ABCD'[i]}</strong>${title}</h2><div class="list"><div class="heading">Sessions</div><div class="folder">~/workspace</div>
+    ${names.map((name,j) => `<button class="row${j===2?' unread':''}" aria-label="${name}${j===0?', open':''}${j<2?', working':j===2?', unread':''}">
+      <span class="cursor"></span><span class="open">${j===0?markers[i]:''}</span><span class="work${j<2?' run':''}">·</span><span class="name">${name}</span></button>`).join('')}
+    </div></section>`).join('');
+  const rows = [...grid.querySelectorAll('.row')].map(row => ({row,cursor:row.children[0],open:row.children[1],work:row.children[2]}));
+  const pause = document.getElementById('pause'), auto = document.getElementById('auto');
+  let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches, cycle = moving, selected = 0, tick = 0;
+  const glow = x => (1+Math.cos(2*Math.PI*x))/2;
+  const lit = (text,brightness) => `<span style="opacity:${.28+.72*brightness}">${text}</span>`;
+  function render(frame) {
+    const pulse = glow(frame/48);
+    if (cycle) selected = [0,1,2,3,1,0][Math.floor(frame/24)%6];
+    rows.forEach(({row,cursor,open,work},index) => {
+      const i = Math.floor(index/4), j = index%4, focus = j===selected;
+      row.classList.toggle('sel',focus);
+      row.setAttribute('aria-pressed',String(focus));
+      row.style.setProperty('--beam',`rgb(${182+38*pulse},${147+48*pulse},${236+17*pulse})`);
+      open.style.opacity = .64+.36*pulse;
+      cursor.innerHTML = !focus?'':['›',lit('›',pulse)+lit('›',1-pulse),'','▏'][i];
+      if (j>=2) return;
+      const phase = frame + j*7;
+      if (i===0) work.textContent = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[Math.floor(phase*10/24)%10];
+      if (i===1) work.innerHTML = [0,1,2].map(k => {
+        const v = glow(phase/36-k/4);
+        return lit('▁▂▃▄▅▆▇█'[Math.round(v*7)],.25+.75*v);
+      }).join('');
+      if (i===2) work.textContent = '◴◷◶◵'[Math.floor(phase/6)%4];
+      if (i===3) work.innerHTML = [0,1,2].map(k=>lit('•',Math.exp(-2*(k-2*glow(phase/24))**2))).join('');
+    });
+    pause.textContent = moving?'Pause':'Play';
+    auto.textContent = 'Auto-select: '+(cycle?'on':'off');
+  }
+  function select(index) {cycle=false; selected=(index+names.length)%names.length; render(tick)}
+  rows.forEach(({row},i) => row.onclick = () => select(i%names.length));
+  pause.onclick = () => {moving=!moving; render(tick)};
+  auto.onclick = () => {cycle=!cycle; if(cycle) moving=true; render(tick)};
+  document.addEventListener('keydown', e => {
+    if (e.key!=='ArrowUp' && e.key!=='ArrowDown') return;
+    e.preventDefault(); select(selected+(e.key==='ArrowUp'?-1:1));
+    const group = document.activeElement.closest('section');
+    if (group) group.querySelector('.sel').focus({preventScroll:true});
+  });
+  render(0);
+  setInterval(()=>{if(moving&&!document.hidden) render(tick=(tick+1)%144)},40);
+</script>
+</html>

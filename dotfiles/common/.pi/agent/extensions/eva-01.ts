@@ -26,12 +26,14 @@ import {
   type ToolRenderers,
 } from "@earendil-works/pi-coding-agent";
 import {
+  CURSOR_MARKER,
   foregroundAnsi,
   getCapabilities,
   Image,
   isAppleTerminalSession,
   matchesKey,
   mixColors,
+  renderFakeCursor,
   replaceControlCharacters,
   rgbColor,
   Spacer,
@@ -1022,42 +1024,89 @@ function imagePreviews(tui: TUI, theme: Theme, getImages: () => ClipboardImage[]
 }
 
 function enableSmoothWheel(tui: TUI) {
-  type Wheel = { x: number; y: number; button: number };
-  const prototype = TuiAltScreen.prototype;
-  const nativeRoute: unknown = Reflect.get(prototype, "routeWheel");
-  if (typeof nativeRoute !== "function") return () => {};
-  const route = nativeRoute;
-  const terminal = tui.terminal;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let target: { view: TuiAltScreen; event: Wheel; remaining: number } | undefined;
+  type Wheel = { x: number; y: number; button: number; direction: number };
+  if (!(tui instanceof TuiAltScreen)) return () => {};
+  const route: unknown = Reflect.get(tui, "routeWheel");
+  const input: unknown = Reflect.get(tui, "handleViewportInput");
+  const parse: unknown = Reflect.get(tui, "parseWheelEvent");
+  if (typeof route !== "function" || typeof input !== "function" || typeof parse !== "function") return () => {};
+  const previous = Object.getOwnPropertyDescriptor(tui, "routeWheel");
+  const previousInput = Object.getOwnPropertyDescriptor(tui, "handleViewportInput");
+  // While tmux repaints rows, keep the visible cursor in the editor frame.
+  // Outside the gesture Ghostty owns the cursor, including its trail shader.
+  let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+  function restoreCursor() {
+    if (!restoreTimer) return;
+    clearTimeout(restoreTimer);
+    restoreTimer = undefined;
+    tui.setShowHardwareCursor(true);
+  }
+  // Pace reports before Pi dispatches them, including those handled directly
+  // by menus, overlays and the sidebar. Never build up a queue of wheel events.
+  const frameMs = 16;
+  let frame: ReturnType<typeof setTimeout> | undefined;
+  let lastStep = -Infinity;
+  let direction = 0;
+  let lastScroll = -Infinity;
+  let fastSince = 0;
 
-  function advance() {
-    timer = undefined;
-    if (!target) return;
-    const step = Math.sign(target.remaining) * Math.max(1, Math.ceil(Math.abs(target.remaining) / 5));
-    route.call(target.view, target.event, step);
-    target.remaining -= step;
-    if (target.remaining === 0) target = undefined;
-    else timer = setTimeout(advance, 14);
+  function resetGesture() {
+    clearTimeout(frame);
+    frame = undefined;
+    lastStep = lastScroll = -Infinity;
   }
 
-  Reflect.set(prototype, "routeWheel", function (this: TuiAltScreen, event: Wheel, delta: number) {
-    if (this.terminal !== terminal || delta === 0) return route.call(this, event, delta);
-    if (!target || target.view !== this || Math.sign(target.remaining) !== Math.sign(delta)) {
-      clearTimeout(timer);
-      timer = undefined;
-      target = { view: this, event, remaining: delta };
-    } else {
-      target.event = event;
-      target.remaining += delta;
+  const step = (data: string) => {
+    frame = undefined;
+    lastStep = performance.now();
+    input.call(tui, data);
+  };
+  Reflect.set(tui, "handleViewportInput", (data: string) => {
+    const event: Wheel | undefined = parse.call(tui, data);
+    if (!event) {
+      if (!data.startsWith("\x1b[<") && !data.startsWith("\x1b[M")) {
+        resetGesture();
+        restoreCursor();
+      }
+      return input.call(tui, data);
     }
-    if (timer === undefined) advance();
+    if (direction !== event.direction) resetGesture();
+    direction = event.direction;
+    if (!frame) {
+      const delay = frameMs - (performance.now() - lastStep);
+      if (delay > 0) frame = setTimeout(() => step(data), Math.ceil(delay));
+      else step(data);
+    }
+    return { consume: true };
+  });
+
+  // Only accelerate scrollable text, never menu or session selections.
+  Reflect.set(tui, "routeWheel", (event: Wheel, delta: number) => {
+    if (!delta) return;
+    if (process.env.TMUX && (restoreTimer || tui.getShowHardwareCursor())) {
+      if (!restoreTimer) tui.setShowHardwareCursor(false);
+      clearTimeout(restoreTimer);
+      restoreTimer = setTimeout(restoreCursor, 160);
+    }
+    const now = performance.now();
+    if (now - lastScroll > 32) fastSince = now;
+    lastScroll = now;
+    const sustained = now - fastSince;
+    const lines = sustained < 160 ? 1 : sustained < 340 ? 2 : 3;
+    route.call(tui, event, (event.button & 8) ? delta : Math.sign(delta) * lines);
   });
   return () => {
-    clearTimeout(timer);
-    Reflect.set(prototype, "routeWheel", route);
+    resetGesture();
+    restoreCursor();
+    if (previousInput) Object.defineProperty(tui, "handleViewportInput", previousInput);
+    else Reflect.deleteProperty(tui, "handleViewportInput");
+    if (previous) Object.defineProperty(tui, "routeWheel", previous);
+    else Reflect.deleteProperty(tui, "routeWheel");
   };
 }
+
+// Derive the marker from Pi so the cursor cell can contain any grapheme.
+const cursorEnd = renderFakeCursor(" ").split(" ")[1];
 
 // Keep Pi's editor layout and cursor handling. Render its autocomplete above
 // the prompt and map mouse events back to the editor's original coordinates.
@@ -1152,6 +1201,18 @@ class EvaEditor extends CustomEditor {
     this.menuRows = lines.length - this.editorRows;
     const theme = this.getTheme();
     const pad = " ".repeat(this.inset);
+    if (!this.tui.getShowHardwareCursor() && this.focused) {
+      const row = lines.findIndex((line) => line.includes(CURSOR_MARKER));
+      if (row >= 0) {
+        const line = lines[row];
+        const start = line.indexOf(CURSOR_MARKER);
+        const end = line.indexOf(cursorEnd, start);
+        if (end >= 0) {
+          const after = end + cursorEnd.length;
+          lines[row] = line.slice(0, start) + theme.fg("warning", line.slice(start, after)) + line.slice(after);
+        }
+      }
+    }
     const editor = lines.slice(0, this.editorRows).map((line) => pad + line);
     if (this.inset > 0) {
       const empty = !this.getText() && this.menuRows === 0;

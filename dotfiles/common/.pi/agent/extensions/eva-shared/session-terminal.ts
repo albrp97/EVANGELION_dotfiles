@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { StdinBuffer } from "@earendil-works/pi-tui";
 
 const exec = promisify(execFile);
 const env = process.env;
@@ -37,59 +39,38 @@ export async function focusSessionTerminal(target: SessionTerminal | undefined, 
   await tmux(source.socket, ["select-pane", "-t", target.pane]);
 }
 
-export async function sessionIsHidden(source: SessionTerminal): Promise<boolean> {
-  try {
-    const { stdout } = await tmux(source.socket, ["display-message", "-p", "-t", source.pane,
-      "#{session_attached} #{window_active} #{pane_active}"]);
-    const [clients, window, pane] = stdout.trim().split(" ");
-    return clients === "0" || window === "0" || pane === "0";
-  } catch { return false; }
+export async function isConversationVisible(source: SessionTerminal): Promise<boolean> {
+  const { stdout } = await tmux(source.socket, ["display-message", "-p", "-t", source.pane,
+    "#{session_attached} #{window_active} #{pane_active}"]);
+  const [attached, window, pane] = stdout.trim().split(" ");
+  return Number(attached) > 0 && window === "1" && pane === "1";
 }
 
-export function watchTerminalFocus(onChange: (focused: boolean) => void): () => void {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) return () => {};
-  // The full-screen renderer consumes focus events before extension input listeners.
-  // Decode the same stdin stream without consuming Pi's input or pasted text.
-  const buffer = new StdinBuffer();
-  buffer.on("data", (sequence) => {
-    if (sequence === "\x1b[I") onChange(true);
-    else if (sequence === "\x1b[O") onChange(false);
-  });
-  const input = (data: string | Buffer) => buffer.process(data);
-  process.stdin.on("data", input);
-  process.stdout.write("\x1b[?1004h");
-  return () => {
-    process.stdin.off("data", input);
-    buffer.destroy();
-    process.stdout.write("\x1b[?1004l");
-  };
-}
+export async function notifySessionFinished(sessionName: string, test = false): Promise<void> {
+  const title = `Pi — ${sessionName}`;
+  const body = test ? "Desktop notification test." : "Your answer is ready.";
 
-export async function notifySessionFinished(test = false): Promise<void> {
-  const title = "Pi";
-  const body = test ? "Desktop notification test." : "A conversation has an answer ready.";
   try {
     if (process.platform === "darwin") {
-      // A native sender can show a banner even if the outer Ghostty window is
-      // focused on a different conversation. Terminal OSC notifications cannot.
-      const activation = env.TERM_PROGRAM === "ghostty" ? ["-activate", "com.mitchellh.ghostty"] : [];
-      await exec("terminal-notifier", ["-title", title, "-message", body, "-group",
-        test ? "eva-pi-test" : `eva-pi-${process.pid}`, ...activation], { timeout: 10_000 });
+      const sender = join(homedir(), ".local/share/eva/notifications/Pi.app/Contents/MacOS/terminal-notifier");
+      const activation = env.TERM_PROGRAM === "ghostty" || env.GHOSTTY_RESOURCES_DIR ? ["-activate", "com.mitchellh.ghostty"] : [];
+      await exec(sender, ["-title", title, "-message", body, "-sound", "default", ...activation], { timeout: 10_000 });
     } else if (process.platform === "linux") {
-      await exec("notify-send", ["--app-name=Pi", title, body], { timeout: 5_000 });
+      const icon = fileURLToPath(new URL("../../assets/pi.png", import.meta.url));
+      await exec("notify-send", ["--app-name=Pi", "--icon", icon, title, body], { timeout: 5_000 });
     } else {
       throw new Error("Desktop notifications are configured for macOS and Linux.");
     }
   } catch (error) {
-    const failure = error as NodeJS.ErrnoException & { stderr?: string };
+    const failure = error as NodeJS.ErrnoException & { stderr?: string; killed?: boolean };
     if (failure.code === "ENOENT") {
       throw new Error(process.platform === "darwin"
-        ? "Install terminal-notifier (brew install terminal-notifier) for Pi notifications."
+        ? "Run scripts/install-pi-notifier.sh from your dotfiles to install Pi notifications."
         : "Install libnotify for Pi desktop notifications.");
     }
     const message = failure.stderr?.trim() || (failure.killed ? "The notification request timed out." : "Could not send the desktop notification.");
     throw new Error(process.platform === "darwin"
-      ? `${message} Check System Settings → Notifications → terminal-notifier.`
+      ? `${message} Check System Settings → Notifications → Pi.`
       : message);
   }
 }
