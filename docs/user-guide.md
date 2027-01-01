@@ -7,7 +7,7 @@ macOS and Linux while allowing each operating system to use its native window
 manager and service model. Shared files live in `dotfiles/common`; macOS and
 Linux files live in their respective platform directories.
 
-Install the current platform with:
+For a full macOS setup, follow the [desktop installation steps](../README.md#install). For a file-only refresh after bootstrap, or a Linux install, use:
 
 ```sh
 scripts/bootstrap.sh
@@ -22,7 +22,7 @@ the patched bundle is machine-generated and should not be committed.
 
 - **Ghostty**, **Kitty**, **Yazi**, **Starship**, **btop**, **Fastfetch**, **VS Code**, **Zen**, and **Copilot** use the same EVA palette.
 - **Yazi** uses the shared EVA theme, plugins, archive helpers, Starship header, and Git metadata on both systems.
-- **Copilot** inherits the terminal ANSI palette through `~/bin/copilot`, so its `default` theme remains intentionally terminal-driven.
+- **Copilot** inherits the terminal ANSI palette through Fish on macOS and `~/bin/copilot` on Linux, so its `default` theme remains intentionally terminal-driven.
 - **VS Code** uses the local `EVA-01 Pastel` theme and icon extension.
 - On Linux, `update` shows pacman/AUR/Flatpak packages split into ready and staged sections before asking for confirmation. Pacman may include a staged package only when it is required, or is a direct dependency of a required package, to complete a safe dependency transition.
 - SMPlayer uses the system mpv through a small compatibility wrapper so current mpv releases do not reject SMPlayer's obsolete X11 keyboard option.
@@ -222,83 +222,17 @@ The measured speed comparison and implemented parallel design are documented in
 
 ## macOS
 
-The legacy macOS layer uses yabai/skhd for tiling and bindings. MacBook Rice v2
-uses AeroSpace for tiling and virtual workspaces, float-only Yabai for hover
-focus, Karabiner for right-Command HyprMod and the `Command+Space` launcher,
-SketchyBar for the top bar, JankyBorders for focus borders, LinearMouse for
-external mouse tuning, and Ghostty for the terminal. It also applies the
-closest supported dark, purple, and wallpaper-tinted macOS system settings.
+AeroSpace manages tiled windows and virtual workspaces. `Command+1..9` focuses a workspace; add `Shift` to move the window and follow it. Yabai runs in float-only mode to raise the window under the pointer. Keyboard focus does not move the pointer. No native Spaces setup or SIP change is needed.
 
-## HyprMod
+Karabiner maps `Command+Space` to a launcher. Follow it with `T` for Ghostty, `E` for Yazi, `Y` for the pinned Fastfetch console, `Z` for Zen, `V` for VS Code, `Space` for Raycast or `P`/`S` for a region screenshot. HyprMod is `Command+Option+Control`; enable the optional right-Command rule in Karabiner to use one key. See the [complete keyboard map](macos-keybindings.md).
 
-HyprMod is right Command mapped through Karabiner to:
-
-```text
-Command + Option + Control
-```
-
-Shift is not part of the base chord, so `HyprMod+Shift` remains available for moving windows.
-
-## Main shortcuts
-
-| Action | Shortcut |
-| --- | --- |
-| Open Ghostty | HyprMod+T |
-| Open Ghostty | Command+Space, then T or Enter |
-| Open pinned fastfetch console | Command+Space, then Y |
-| Open Zen | HyprMod+Z |
-| Open Zen | Command+Space, then Z |
-| Open VS Code | HyprMod+V |
-| Open VS Code | Command+Space, then V |
-| Open Yazi in Ghostty | HyprMod+E |
-| Open Yazi in Ghostty | Command+Space, then E |
-| Close focused window | HyprMod+Q or Command+Q |
-| Focus left/down/up/right | Command+Arrow |
-| Move/swap window left/down/up/right | Command+Shift+Arrow |
-| Grow focused window width | Command+= |
-| Shrink focused window width | Command+- |
-| Toggle floating/tiled | HyprMod+F |
-| Focus left/down/up/right | HyprMod+H/J/K/L |
-| Swap window left/down/up/right | HyprMod+Shift+H/J/K/L |
-| Workspace 1-9 | Command+1..9 |
-| Move window to workspace 1-9 | Command+Shift+1..9 |
-| Toggle fullscreen | HyprMod+Shift+F |
-| Balance layout | HyprMod+B |
-| Search apps/files with Raycast | Command+Space, then Space |
-| Region screenshot to clipboard | Command+Space, then S |
-
-## macOS bars
-
-The setup auto-hides the native Dock and menu bar. SketchyBar stays at the top edge with a transparent bar background and solid EVA widget bubbles at the `window` layer: above app windows, but not above macOS system UI. This lets the native menu bar reveal and receive clicks when the pointer reaches the screen edge without obscuring the custom bar. yabai reserves exact external bar space plus a very small top padding so tiled windows sit close to the bar without colliding with it. The bar follows the reference rice layout: power, compact date/time, and workspace circles on the left, with a roomy fixed-width CPU/RAM/SSD capsule followed by weather and battery. Workspace circles are purple except the active one, which is green. Brightness, Wi-Fi, network traffic, and volume remain hidden. CPU, RAM, and SSD usage refresh every two seconds and use equal 56-column metric cells. The outer capsule margins are equal, and the visible CPU/RAM/SSD separators are now approximately four pixels wide. Values are zero-padded below 10% so their labels do not jump. Any system metric at 80% or higher turns its icon and percentage orange. All pills use the same six-pixel visual gap. Battery text is green at 70% or higher, orange while charging below 95% or below 30%, and purple otherwise. Plug/unplug changes update through SketchyBar's power-source event instead of waiting for polling.
-
-Click the power bubble to open the EVA power dashboard in Ghostty. It animates out from the power-button area into a terminal-style grid and collapses back toward the button when closed. It is not an Apple dialog and not a SketchyBar list. It shows live battery/display/session status, can lock the screen, turn the display off, sleep, toggle a 30-minute caffeinate session, restart the rice services, or arm logout/restart/shutdown confirmations. Click a command tile or press its letter; press Escape/Q, click the power bubble again, or click/focus outside the dashboard to close it.
-
-Desktop icons are hidden. Screenshot shortcuts are disabled so `Command+Shift+1..9` can be used for moving windows without creating screenshots. `Command+Space` is the rice launcher on built-in and the current Flow2/Lofree Bluetooth keyboard; native Spotlight's own shortcut is disabled so it cannot steal the chord. Press Space again to open Raycast as the Spotlight replacement. Launcher keys also work if Command is still held, so `Command+Space`, then `Command+T`, opens Ghostty.
-
-LinearMouse owns mouse scroll behavior and starts at login through the rice LaunchAgent. It reverses vertical wheel scrolling for mouse-category devices while leaving the MacBook trackpad alone, and the tracked per-device profiles add a smoothed scroll curve where needed so the wheel feels less jumpy than stock macOS. If macOS prompts for permissions, grant LinearMouse Accessibility access.
-
-With yabai, workspaces are native macOS Desktops. `Command+2..9` works only after those Desktops exist. Either create them manually in Mission Control or enable the yabai scripting addition so the helper scripts can create missing spaces.
-
-The SketchyBar workspace dots are intentionally conservative: the bar only draws dots up to the highest primary-display workspace that is currently in use. A space counts as "in use" when it is visible, focused, or contains at least one window. That keeps the bar compact when only workspace 1 is active, while still expanding naturally as you start using workspaces 2, 3, and beyond.
-
-## External monitor and lid close
-
-When a dock or external display is connected, `rice-display-route` prefers the external display, moves normal windows there, and keeps focus on it. The MacBook panel is no longer force-disabled in software, because that path proved unreliable on this macOS/display stack and could leave the laptop screen unavailable after undocking. For true single-screen behavior, use normal macOS clamshell mode by closing the lid while power, dock, keyboard, and mouse stay connected.
+SketchyBar shows the power chooser, time, workspaces, CPU/RAM/SSD metrics, weather and battery. JankyBorders highlights the focused window. LinearMouse reverses mouse-wheel scrolling without changing the trackpad.
 
 ## Terminal workflow
 
-- `ls`, `ll`, and `la` use `eza`.
-- `cat` uses `bat`.
-- `grep` uses `ripgrep`.
-- `top` uses `btop`, and `btop` inherits the tracked `eva01-pastel` theme with transparent Ghostty background, lavender structure, green live metrics, orange warning ramps, and rose high-usage peaks.
-- `lg` opens Lazygit.
-- `y` opens Yazi and changes the shell directory to the directory where Yazi exits. `Command+Space`, then `E`, opens Yazi directly in Ghostty. `Command+Space`, then `Y`, opens a dedicated Ghostty/tmux console with fastfetch pinned in a top pane and an interactive shell below it. Yazi uses transparent normal surfaces so the terminal wallpaper and Hyprland blur remain visible, while full separator borders, Starship in the header, and Git status keep the EVA styling.
-- zsh uses ghost-text autosuggestions, live completion menus, syntax highlighting, and Carapace command completions. Completion UI colors are forced through the EVA palette: purple/lavender for values, green for valid commands/highlights, orange for warnings, rose for errors, and muted lavender for descriptions. `Right Arrow` moves the cursor normally, `Command+Right` accepts the full ghost suggestion, `Option+Right` accepts/moves by the next word, `Tab` inserts/enters the best completion, and `Down` opens or moves through the completion menu.
-- New interactive terminal sessions show a fastfetch splash once, using the ArtZen-style `#` HANKA ROBOTICS logo recolored through the EVA palette, with a two-column essentials panel underneath. It hides the username/host title, removes GPU/usage clutter, shows total RAM and simple battery percent, and adds concise weather. Run `FASTFETCH_DISABLE=1 exec zsh` to suppress it for that session.
-- Ghostty, VS Code, and SketchyBar use `Liga SFMono Nerd Font`, a Nerd-patched SF Mono variant close to Apple's default terminal font. Ligatures are disabled where supported so it stays squared and terminal-like; Ghostty uses macOS font thickening and VS Code uses weight `500` at size `14.7` for a slightly heavier, larger read.
-- New terminal windows suppress the macOS `Last login` banner through `~/.hushlogin`.
-- `copilot` starts with `--allow-all` automatically in interactive zsh sessions; `COPILOT_ALLOW_ALL=true` is also exported for tool approvals.
-- Starship uses a green user segment, a lavender current-directory segment, an orange Git branch/status segment, an orange final cap, and a green `❯` prompt. Runtime segments are not forced into the main bar, so empty powerline blocks do not appear.
+Ghostty opens Fish with Starship and Fastfetch. Set `FASTFETCH_DISABLE=1` before starting Fish to skip the splash. VS Code suppresses the greeting for its integrated terminals. The Fish `copilot` function uses terminal colors without adding `--allow-all`.
+
+Use `y` to open Yazi and change the shell directory when it exits. See the [macOS Yazi bindings](macos-keybindings.md#terminal-and-file-manager-workflow) for Finder, Ghostty and archive actions. The table below describes the Linux bindings.
 
 ### Yazi keys
 
@@ -394,30 +328,11 @@ Color importance:
 | Rose/magenta 4% | Errors and rare secondary neon |
 | Text/muted lavender 3% | Foreground and muted labels |
 
-`wallpapers/` contains the selected wallpaper set. On macOS,
-`rice-random-wallpaper` chooses one randomly on demand, and
-`scripts/start-services.sh` applies one immediately at startup. The
-display-route helper reapplies the cached wallpaper when monitors change so
-plugged-in screens repaint correctly. Automatic rotation runs every 30 minutes
-through a hidden SketchyBar timer item, not a LaunchAgent, so macOS does not add
-a separate “background activity” notification for it. On Linux, the same helper
-uses Noctalia and `eva-wallpaper-rotation.timer` to select a different image
-from `~/Pictures/Wallpapers/EVANGELION` every 30 minutes. Linux wallpaper
-changes use Noctalia's fade transition only.
+`wallpapers/` contains the selected wallpaper set. On macOS, a hidden SketchyBar timer runs `rice-v2-random-wallpaper` every 30 minutes. On Linux, `eva-wallpaper-rotation.timer` uses Noctalia's fade transition to select a different image from `~/Pictures/Wallpapers/EVANGELION` every 30 minutes.
 
 ## Screenshots
 
-`Command+Space`, then `S`, starts macOS region selection and copies the selected image directly to the clipboard. Drag the region, release, then paste with `Command+V`.
-
-## Trusted downloads blocked by Gatekeeper
-
-For a trusted installer that macOS blocks with “Apple could not verify this is free of malware”, run:
-
-```sh
-rice-open-trusted-download ~/Downloads/file-name
-```
-
-This bypasses quarantine for that one file only. Gatekeeper stays enabled globally.
+`Command+Space`, then `S` or `P`, starts macOS region selection. Drag the region, release, then paste with `Command+V`.
 
 ## VS Code
 
@@ -437,7 +352,7 @@ for Markdown, JSON, and Python:
 - Brackets use a high-contrast EVA sequence instead of the default rainbow: orange, green, pink, lavender, purple, deep purple. The file explorer uses the local **EVA-01 Pastel Icons** theme with green folders plus purple/lavender file icons.
 - Git/SCM visuals are forced into the EVA palette too: graph lanes start orange/green/pink/purple, branch/reference pills avoid VS Code blue, added diffs use EVA green, deleted diffs use rose, and title/tab/toolbar surfaces stay on the dark purple-tinted base.
 
-VS Code fake transparency is applied by `scripts/apply-vscode-background.sh`; the MacBook Rice v2 installer runs it automatically. It generates a blurred/dimmed background from `wallpapers/09.jpg`, injects CSS into the VS Code app bundle, ad-hoc re-signs the modified app, and clears quarantine so the editor surface reveals the wallpaper. Because this edits VS Code's app bundle, its built-in installation-integrity check displays a warning; re-run `scripts/macos-v2/install-desktop.sh` after VS Code updates. Pass a different wallpaper path to the script to change the image.
+VS Code fake transparency is applied by `scripts/apply-vscode-background.sh`; the macOS desktop installer runs it automatically. It generates a blurred/dimmed background from `wallpapers/09.jpg`, injects CSS into the VS Code app bundle, ad-hoc re-signs the modified app, and clears quarantine so the editor surface reveals the wallpaper. Because this edits VS Code's app bundle, its built-in installation-integrity check displays a warning; re-run `scripts/macos/install-desktop.sh` after VS Code updates. Pass a different wallpaper path to the script to change the image.
 
 On Linux, Code OSS also installs the `tomoki1207.pdf` PDF viewer from Open
 VSX. Open a `.pdf` file from the Explorer or with `code file.pdf`; the
@@ -445,7 +360,7 @@ extension renders it in an editor tab instead of opening an external viewer.
 `scripts/install-dotfiles.sh linux` reinstalls or updates the extension through
 `scripts/install-code-extensions.sh` when the dotfiles are applied again.
 
-Ghostty uses the same `#0F1020` base with `background-opacity = 0.70`, `background-opacity-cells = true`, `background-blur = 76`, an orange block cursor, and a subtle purple/orange cursor-trail shader at `~/.config/ghostty/shaders/eva-cursor-trail.glsl`. The close confirmation is disabled so `Command+Q` exits without an extra dialog. The shell integration cursor feature is disabled so zsh/apps do not turn the prompt cursor back into a bar. On macOS, opacity, cursor-shape, and shader changes require a full Ghostty restart, not just a config reload. VS Code uses the same orange block cursor in the editor and integrated terminal.
+Ghostty uses the same `#0F1020` base with `background-opacity = 0.70`, `background-opacity-cells = true`, `background-blur = 76`, an orange block cursor, and a subtle purple/orange cursor-trail shader at `~/.config/ghostty/shaders/eva-cursor-trail.glsl`. The close confirmation is disabled so `Command+Q` exits without an extra dialog. The shell integration cursor feature is disabled so Fish and terminal apps do not turn the prompt cursor back into a bar. On macOS, opacity, cursor-shape, and shader changes require a full Ghostty restart, not just a config reload. VS Code uses the same orange block cursor in the editor and integrated terminal.
 
 Finder and System Settings cannot be fully recolored through supported macOS APIs, so they keep Apple’s dark surfaces while using the rice’s purple accent and selection highlight.
 
@@ -462,31 +377,6 @@ troubleshooting, see [guides/web-styling.md](guides/web-styling.md). For
 palette roles and cross-platform theme ownership, see
 [guides/theme-system.md](guides/theme-system.md).
 
-## Trackpad and focus
-
-Tap-to-click is enabled, physical clicking remains enabled, and pointer speed is set about 10% faster than the default target. yabai is configured with mouse-follows-focus and focus-follows-mouse. The macOS pointer is intentionally left stock after Mousecape and overlay approaches proved unreliable or visually poor on this setup.
-
 ## Manual configuration
 
-See `docs/manual-config.md` for each configurable tool, its config path, and reload command.
-
-## Manual activation
-
-- Install packages first with `scripts/bootstrap.sh`. If standard Homebrew cannot install without administrator authentication, the script uses user-local Homebrew under `~/.homebrew`.
-- For MacBook Rice v2, use `scripts/macos-v2/bootstrap-tools.sh` followed by `scripts/macos-v2/install-desktop.sh`. The v2 installer removes the legacy `skhd` service and backs up any removed LaunchAgent under `~/.macbook-rice-v2-backup/`.
-- Run `scripts/install-dotfiles.sh` after package installation if configs need to be refreshed.
-- Run `scripts/apply-macos-defaults.sh` after changing macOS UI defaults.
-- Run `scripts/start-services.sh` only for the legacy macOS layer. It starts SketchyBar, borders, yabai, and skhd. The v2 installer manages AeroSpace, float-only Yabai, SketchyBar, and borders separately.
-- Zen is installed by `scripts/bootstrap.sh`; the rice only maps `HyprMod+Z` and `Command+Space`, then `Z`, to open `/Applications/Zen.app`.
-- Karabiner is preconfigured with the `MacBook Linux Rice` profile and `Right Command to HyprMod`.
-- Grant Accessibility permissions to AeroSpace, Yabai, Karabiner-Elements, SketchyBar, and borders for v2. Grant skhd only when using the legacy macOS layer.
-- Grant Input Monitoring to Karabiner-Elements.
-- See `docs/yabai-migration.md` for the yabai Accessibility and partial-SIP animation steps.
-
-## Current status
-
-The legacy dotfiles, Homebrew packages, app installs, macOS defaults,
-Karabiner profile, SketchyBar, borders, and yabai/skhd configs are retained as
-a fallback. The active MacBook Rice v2 profile uses AeroSpace and float-only
-Yabai, and removes the legacy skhd service so AeroSpace owns
-`Command+1..9`.
+See the [configuration map](manual-config.md) for editable files and reload commands. On macOS, run `scripts/macos/install-desktop.sh` after bootstrap to install and activate the desktop. `scripts/install-dotfiles.sh macos` refreshes files without restarting services. `scripts/apply-macos-defaults.sh` optionally adjusts appearance, trackpad and keyboard settings.

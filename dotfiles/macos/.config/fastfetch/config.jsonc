@@ -6,12 +6,12 @@
     "padding": {
       "top": 0,
       "right": 0,
-      "left": 1
+      "left": 0
     },
     "position": "top",
     "color": {
-      "1": "magenta",
-      "2": "green"
+      "1": "#C4A7E7",
+      "2": "#A3D977"
     }
   },
   "display": {
@@ -42,7 +42,7 @@
     {
       "type": "command",
       "key": " ",
-      "text": "rice-fastfetch-info"
+      "text": "rice-v2-fastfetch-info"
     }
   ]
 }

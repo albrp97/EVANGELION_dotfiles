@@ -1,14 +1,12 @@
 tap "FelixKratz/formulae"
-tap "asmvik/formulae"
+tap "koekeishiya/formulae"
+tap "nikitabobko/tap"
 
 brew "chezmoi"
 brew "starship"
 brew "fzf"
 brew "zoxide"
-brew "zsh-autosuggestions"
-brew "zsh-autocomplete"
-brew "zsh-syntax-highlighting"
-brew "carapace"
+brew "fish"
 brew "fastfetch"
 brew "eza"
 brew "bat"
@@ -29,10 +27,12 @@ brew "unar"
 brew "poppler"
 brew "resvg"
 brew "imagemagick"
-brew "sketchybar", restart_service: true
+# The desktop installer owns the SketchyBar and borders LaunchAgents.
+brew "sketchybar"
 brew "borders"
-brew "asmvik/formulae/yabai"
-brew "asmvik/formulae/skhd"
+brew "koekeishiya/formulae/yabai"
+
+cask "nikitabobko/tap/aerospace"
 
 cask "ghostty"
 cask "raycast"

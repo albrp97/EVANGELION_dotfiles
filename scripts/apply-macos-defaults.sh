@@ -34,7 +34,7 @@ defaults write com.apple.finder CreateDesktop -bool false
 
 # Disable native screenshot/recording shortcuts, Spotlight's Command+Space,
 # and native Control+1..9 Desktop switching with correctly typed plist values.
-python3 "$SCRIPT_DIR/macos-v2/configure-disabled-hotkeys.py" \
+python3 "$SCRIPT_DIR/macos/configure-disabled-hotkeys.py" \
   28 29 30 31 64 65 118 119 120 121 122 123 124 125 126 184
 
 # Keep workspaces predictable for tiling.

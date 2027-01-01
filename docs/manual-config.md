@@ -9,48 +9,31 @@ Use this as the quick map for what can be edited by hand and how to reload it.
 
 | Tool | Config path | Reload/apply |
 | --- | --- | --- |
-| AeroSpace (v2) | `~/.aerospace.toml` | `aerospace reload-config` |
-| Yabai hover focus (v2) | `~/.yabairc` | `yabai --restart-service` or `scripts/macos-v2/install-desktop.sh` |
-| Dock/external display routing | `~/.local/bin/rice-display-route` | Prefers the external display, moves normal windows there, and keeps focus there on display changes without disabling the laptop panel |
-| Legacy yabai/skhd | `~/.yabairc`, `~/.skhdrc` | Use only with the legacy `dotfiles/macos` layer; never start it alongside v2 |
-| SketchyBar | `~/.config/sketchybar/sketchybarrc`, `~/.config/sketchybar/plugins/` | `sketchybar --reload` or `scripts/start-services.sh`; workspace dots only draw up to the highest in-use space on the primary display |
-| Borders | `~/Library/LaunchAgents/com.macbook-linux-rice.borders.plist` | `scripts/start-services.sh` |
-| Karabiner | `~/.config/karabiner/karabiner.json` | Karabiner reloads automatically; otherwise restart Karabiner-Elements |
-| Ghostty | `~/.config/ghostty/config` | Open a new Ghostty window |
-| MacBook Rice v2 power commands | `dotfiles/macos-v2/.config/fish/config.fish`, `rice-v2-power-menu` | `shutdown` and `reboot` use the confirmed macOS power actions without sudo; bare `sleep` sleeps the Mac, while `sleep <seconds>` retains the normal delay command |
-| btop | `~/.config/btop/btop.conf`, `~/.config/btop/themes/eva01-pastel.theme` | Restart btop or open a new `top`/`btop` session |
-| fastfetch splash | `~/.config/fastfetch/config.jsonc`, `~/.config/fastfetch/eva01-logo.txt`, `~/.local/bin/rice-fastfetch-info` | Open a new terminal or run `unset RICE_FASTFETCH_SHOWN; fastfetch --config ~/.config/fastfetch/config.jsonc` |
-| Starship | `~/.config/starship.toml` | Open a new shell or run `exec zsh` |
-| zsh + completions | `~/.zshrc`, `~/.zprofile` | `exec zsh` |
-| Login banner | `~/.hushlogin` | Open a new terminal window |
-| Region screenshot | `~/.local/bin/rice-region-screenshot` | `Command+Space`, then `S` |
-| Trusted download opener | `~/.local/bin/rice-open-trusted-download` | `rice-open-trusted-download ~/Downloads/file` |
-| Yazi | `~/.config/yazi/yazi.toml`, `~/.config/yazi/keymap.toml`, `~/.config/yazi/theme.toml`, `~/.config/yazi/init.lua`, `~/.config/yazi/package.toml`, `~/.config/yazi/plugins/video-info.yazi/` | Restart Yazi; requires `ffprobe` and `ffmpeg` for local video metadata/frame previews, plus `curl` for optional movie enrichment |
-| MacBook Rice v2 Yazi | `dotfiles/macos-v2/.config/yazi/` plus shared `dotfiles/common/.config/yazi/` | Run `scripts/macos-v2/install-desktop.sh`; `scripts/macos-v2/test-terminal-setup.sh` verifies plugins, video bindings, and FFmpeg |
-| MacBook Rice v2 screenshot/workspace shortcut | `dotfiles/macos-v2/.local/bin/rice-v2-region-screenshot`, Karabiner Command+Space and Command+Shift+3 remap | `Command+Space`, then `P` captures a region; `Command+Shift+3` moves the focused window to workspace 3 without triggering a screenshot |
-| MacBook Rice v2 VS Code | Legacy Mac rice `settings.json` and `keybindings.json`, Fish/Starship integrated terminal, VS Code-only Fastfetch greeting suppression, EVA color/icon extension, and blurred wallpaper-backed editor surface | Run `scripts/macos-v2/install-desktop.sh`; existing settings and keybindings are backed up before replacement; run `scripts/macos-v2/test-vscode-setup.sh` to verify |
-| MacBook Rice v2 VS Code shortcuts | `dotfiles/macos-v2/.config/karabiner/assets/complex_modifications/command-space-region-screenshot.json`, `dotfiles/macos-v2/.aerospace.toml` | `Command+Space`, then `V`; or `HyprMod+V` / `HyprMod+Shift+T` |
-| MacBook Rice v2 hover focus | `dotfiles/macos-v2/.yabairc`, `~/Library/LaunchAgents/com.asmvik.yabai.plist` | Yabai autoraises the hovered window at login; AeroSpace remains the tiling manager; `scripts/macos-v2/test-yabai-hover-focus.sh` checks persistent and live settings |
-| MacBook Rice v2 Ghostty Secure Input | `dotfiles/macos-v2/.config/ghostty/config.in` -> `~/.config/ghostty/config` | Automatic Secure Input on terminal password prompts is disabled to keep AeroSpace shortcuts available; reload Ghostty configuration after installation. Manual Secure Keyboard Entry and other apps can still block AeroSpace shortcuts. |
-| MacBook Rice v2 Zen | Installed to `~/Applications/Zen.app`; browser shortcuts are in the Karabiner launcher rule and AeroSpace config | Run `scripts/macos-v2/bootstrap-tools.sh` to install; `Command+Space`, then `Z`, or `HyprMod+Z` / `HyprMod+W` |
-| MacBook Rice v2 Microsoft Teams | Installed to `/Applications/Microsoft Teams.app` | Run `scripts/macos-v2/bootstrap-tools.sh`; the bootstrap skips reinstalling Teams when the app is already present |
-| MacBook Rice v2 Azure CLI | `~/.local/bin/az`, `~/.local/opt/azure-cli/current/`; Python 3.14 runtime | Run `scripts/macos-v2/bootstrap-tools.sh`, then sign in with `az login` |
-| LinearMouse | `~/.config/linearmouse/linearmouse.json` | Restart LinearMouse or change settings in the LinearMouse app |
-| LinearMouse login agent | `~/Library/LaunchAgents/com.macbook-linux-rice.linearmouse.plist` | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.macbook-linux-rice.linearmouse.plist` |
-| VS Code | `~/Library/Application Support/Code/User/settings.json` | VS Code reload window |
-| VS Code fake transparency | `scripts/apply-vscode-background.sh`, default `wallpapers/09.jpg` | The v2 desktop installer applies it; restart VS Code after applying; this app-bundle patch triggers VS Code's built-in installation-integrity warning |
-| Zen | `/Applications/Zen.app` or detected profile directories | `scripts/configure-zen.sh`; restart Zen |
-| macOS defaults | `scripts/apply-macos-defaults.sh` | Run script; some menu/keyboard changes may need logout/login |
-| Desktop cleanup | `scripts/clean-desktop.sh` | Run script |
-| Packages | `Brewfile`, `scripts/bootstrap.sh` | Run `scripts/bootstrap.sh` |
-| Wallpaper rotation | `~/.local/bin/rice-random-wallpaper`, `~/.config/sketchybar/plugins/wallpaper_rotation.sh`, `~/.local/share/macbook-linux-rice/wallpapers/` | `scripts/start-services.sh`, `sketchybar --reload`, or run `rice-random-wallpaper` manually; override with `RICE_WALLPAPER_DIR` |
-| VS Code EVA theme | `~/.vscode/extensions/macbook-linux-rice-eva01-pastel-0.1.0/` | Reload VS Code window |
-| VS Code EVA icons | same local extension, `icons/eva01-pastel-icon-theme.json` | Reload VS Code window |
-| VS Code wallpaper background | app-bundle CSS and image generated by `scripts/apply-vscode-background.sh` | Re-run `scripts/macos-v2/install-desktop.sh` after VS Code updates |
+| Packages | `scripts/macos/bootstrap-tools.sh` | `scripts/bootstrap.sh macos` |
+| Desktop | `dotfiles/macos/` and `dotfiles/common/` | `scripts/macos/install-desktop.sh` includes the file install plus native helpers, shortcuts and services |
+| AeroSpace | `~/.aerospace.toml` | `aerospace reload-config` |
+| Yabai hover focus | `~/.yabairc` | `yabai --restart-service`; `scripts/macos/test-yabai-hover-focus.sh` checks persistent and live settings |
+| SketchyBar | `~/.config/macbook-rice-v2/sketchybar/` | `rice-v2-start-desktop` |
+| JankyBorders | `~/Library/LaunchAgents/com.macbook-rice-v2.borders.plist` | `launchctl kickstart -k gui/$(id -u)/com.macbook-rice-v2.borders` |
+| Karabiner | `~/.config/karabiner/karabiner.json` | `python3 scripts/macos/configure-karabiner-shortcut.py` updates only the selected profile's launcher rules |
+| LinearMouse | `~/.config/linearmouse/linearmouse.json` | Restart LinearMouse. Its login agent is `com.macbook-linux-rice.linearmouse` |
+| Ghostty | `dotfiles/macos/.config/ghostty/config.in` → `~/.config/ghostty/config` | Run the file installer to resolve the Fish path, then restart Ghostty |
+| Fish and Starship | `~/.config/fish/config.fish`, `~/.config/starship.toml` | `exec fish` |
+| Fastfetch | `~/.config/fastfetch/config.jsonc`, `~/.config/fastfetch/eva01-logo.txt`, `rice-v2-fastfetch-info` | Open a terminal; `FASTFETCH_DISABLE=1` suppresses the Fish greeting |
+| btop | `~/.config/btop/btop.conf`, `~/.config/btop/themes/eva01-pastel.theme` | Restart btop |
+| Yazi | `dotfiles/macos/.config/yazi/` plus shared plugins in `dotfiles/common/.config/yazi/` | Restart Yazi. Desktop setup runs `ya pkg install`; `scripts/macos/test-terminal-setup.sh` verifies the installed plugins, video bindings and FFmpeg |
+| VS Code | `~/Library/Application Support/Code/User/`, `~/.vscode/extensions/macbook-linux-rice-eva01-pastel-0.1.0/` | Reload the window; `scripts/macos/test-vscode-setup.sh` checks the theme and keybindings |
+| Zen | Detected profile directories | Run `scripts/configure-zen.sh` and restart Zen |
+| Azure CLI | `~/.local/bin/az`, `~/.local/opt/azure-cli/current/` | `scripts/macos/install-azure-cli.sh` |
+| macOS defaults | `scripts/apply-macos-defaults.sh` | Optional. Some menu and keyboard changes require logging out and back in |
+| Desktop icons and widgets | `scripts/macos/apply-desktop-cleanliness.sh` | `apply`, `status` or `restore` |
+| Wallpaper rotation | `~/.local/share/macbook-rice-v2/wallpapers/` | `rice-v2-random-wallpaper`; override the directory with `RICE_WALLPAPER_DIR` |
 
-VS Code uses fake transparency instead of Vibrancy Continued. The script injects `macbook-linux-rice-vscode-background.css` and `macbook-linux-rice-vscode-bg.png` into the installed app bundle (`~/Applications/Visual Studio Code.app` by default, or `VSCODE_APP`), then links the CSS from VS Code's workbench HTML. Re-run `scripts/macos-v2/install-desktop.sh` after VS Code updates because updates replace app-bundle files.
+The desktop installer runs `scripts/apply-vscode-background.sh` to patch the VS Code app bundle with a background derived from `wallpapers/09.jpg`. This triggers VS Code's installation-integrity warning. Re-run desktop setup after VS Code updates and restart the app.
 
-### Azure CLI sign-in (MacBook Rice v2)
+See the [macOS keyboard map](macos-keybindings.md) for workspace, launcher, power and screenshot shortcuts, permissions and the Ghostty Secure Input tradeoff.
+
+### Azure CLI sign-in (macOS)
 
 Run `az login` to open the browser-based sign-in flow. For an organization
 that requires a specific tenant, use `az login --tenant <tenant-id>`. After
@@ -715,71 +698,11 @@ modification time, including failed probes. On Linux, movie lookup results are
 persisted in the index and survive Yazi restarts. Files outside `~/Videos`
 retain technical metadata but are excluded from online enrichment.
 
-## Main live config choices
+## macOS focus and input
 
-- `Command+Space` enters the Karabiner leader launcher.
-- `Command+Space`, then `Space`, opens Raycast search.
-- `Command+Space`, then `S`, starts region screenshot selection and copies to clipboard.
-- When a dock or external display appears, yabai moves all spaces to the largest attached display so the docked monitor becomes the main work surface; closing the lid then uses normal macOS clamshell mode.
-- The Flow2/Lofree Bluetooth keyboard is explicitly enabled in `~/.config/karabiner/karabiner.json` by `device_address` (`c2-01-ab-45-0e-2f`) because Karabiner saw it as a combined keyboard/pointing device. If this keyboard is replaced or re-paired and the launcher stops working, update that device entry from Karabiner's connected-devices/EventViewer output.
-- The Logitech MX Master 3S is explicitly enabled in Karabiner by vendor/product ID (`1133`/`45108`) so Karabiner does not ignore it. Wheel direction is handled in LinearMouse with a generic `category: mouse` reverse-scroll rule so any external mouse, including the docked USB `2.4G Mouse`, gets the same direction while the MacBook trackpad is left alone. Device-specific LinearMouse entries still add smoothed `easeInOut` wheel tuning where needed. Keep the Karabiner wheel flip off so the direction does not invert twice. A rice LaunchAgent opens LinearMouse hidden at login.
-- `Command+Arrow` focuses neighboring windows; yabai keeps `mouse_follows_focus on` so the cursor moves to the focused window center.
-- `Command+Shift+Arrow` swaps the focused window in that direction.
-- `Command+=` / `Command+-` grows or shrinks focused window width by `RICE_YABAI_RESIZE_STEP` pixels, default `80`.
-- `HyprMod+F` toggles the focused window between floating and tiled. `HyprMod+Shift+F` toggles fullscreen. `Command+F` is intentionally left to apps for native Find/search.
-- `Command+1..9` switches workspaces.
-- `Command+Shift+1..9` moves the focused window to a workspace.
-- Right Command is HyprMod through Karabiner.
-- zsh completion stack: `zsh-autocomplete` provides the clean live menu, `zsh-autosuggestions` provides grey ghost text, `carapace` expands command-specific completions, and `zsh-syntax-highlighting` colors valid/invalid commands. Completion colors are controlled in `~/.zshrc` plus `~/Library/Application Support/carapace/styles.json`.
-- fastfetch is shown once per new interactive terminal via `RICE_FASTFETCH_SHOWN`; set `FASTFETCH_DISABLE=1` before launching zsh to suppress it.
-- `copilot` is wrapped in zsh to launch as `copilot --allow-all`, and `COPILOT_ALLOW_ALL=true` is exported for tool approvals.
-- SketchyBar uses a transparent bar background and solid EVA widget bubbles at the `window` layer, above app windows but below macOS system UI, so the auto-hidden native menu bar can reveal above it and receive clicks. Its layout has a left-side workspace circle pill beside compact date/time and a roomy fixed-width CPU/RAM/SSD capsule, followed by weather and the rightmost battery bubble. Workspace circles are purple except the active one, which is green. Brightness, Wi-Fi, network traffic, and volume remain hidden. CPU, RAM, and SSD usage refresh every two seconds and use equal 56-column metric cells with equal outer margins and approximately four-pixel visible inter-cell spacing. Values are zero-padded below 10% so their labels do not jump. Any metric at 80% or higher turns its icon and percentage orange. All pills use the same six-pixel visual gap. Battery text is green at 70% or higher, orange while charging below 95% or below 30%, and purple otherwise. Plug/unplug changes trigger the battery script immediately through SketchyBar's `power_source_change` event, with a 10-second fallback poll.
-- The top-left power bubble opens `~/.local/bin/rice-power-dashboard`, a Ghostty EVA terminal grid with status telemetry, lock, display off, sleep, caffeinate 30 minutes, restart rice services, armed logout/restart/shutdown confirmations, tile clicks, letter shortcuts, Escape/Q close, toggle close from the power bubble, and outside-close through a temporary yabai focus signal.
-- Power-menu design references live in `docs/inspiration/`; implementation notes live in `docs/developer-guide.md`.
-- Pastel EVA-01 palette is applied to Ghostty, btop, Starship, SketchyBar, focused borders, VS Code, and wallpaper rotation.
-- The macOS pointer is intentionally left stock. Mousecape did not reliably replace the core Arrow/IBeam on this Apple Silicon/macOS setup, and the Swift overlay experiment was rejected.
-- VS Code defaults keep the activity bar on top, smooth scrolling enabled for the editor, lists, and terminal, smooth caret animation on, and cursor blinking smooth.
-- macOS uses the closest supported system-level Pastel EVA-01 settings: dark mode, purple accent, purple selection highlight, and enabled transparency/wallpaper tint.
-- Desktop icons are hidden and screenshot shortcuts are disabled.
-- yabai animation features need the partial-SIP scripting-addition steps in `docs/yabai-migration.md`.
+AeroSpace owns the grid and virtual workspaces. Yabai runs in float-only mode with `focus_follows_mouse autoraise` and `mouse_follows_focus off`. No scripting addition or SIP change is required.
 
-## yabai quick configuration
-
-Edit `~/.yabairc`, then reload with:
-
-```sh
-yabai --restart-service
-```
-
-Common values:
-
-| What to change | Setting in `~/.yabairc` |
-| --- | --- |
-| Space for SketchyBar | `external_bar all:34:0` |
-| Top margin | `top_padding 2` |
-| Bottom margin | `bottom_padding 10` |
-| Left margin | `left_padding 10` |
-| Right margin | `right_padding 10` |
-| Gap between windows | `window_gap 10` |
-| Layout mode | `layout bsp` |
-| Auto-balance windows | `auto_balance off` |
-| New window placement | `window_placement second_child` |
-| Split ratio | `split_ratio 0.50` |
-| Mouse follows keyboard focus | `mouse_follows_focus on` |
-| Focus follows mouse hover | `focus_follows_mouse autofocus` |
-| Animation duration | `window_animation_duration 0.18` |
-| Animation easing | `window_animation_easing ease_out_circ` |
-| Window opacity | `window_opacity off` |
-
-`Command+1..9` ensures the target Space exists through yabai, then focuses it directly for the fastest switch. Native macOS Desktop shortcuts and a fake overlay transition were tested, but neither produced a useful visible animation on this setup.
-
-Rules for apps that should float/unmanage are near the bottom of `~/.yabairc`, for example:
-
-```sh
-yabai -m rule --add app="^System Settings$" manage=off
-```
-
-After changing rules or margins, run `scripts/start-services.sh` if you also want SketchyBar and borders restarted.
+Karabiner manages the `Command+Space` launcher. If a keyboard is ignored, check its device entry in Karabiner-EventViewer. LinearMouse reverses mouse-wheel scrolling without changing the trackpad; avoid adding a second wheel flip in Karabiner.
 
 ## Pastel EVA-01 theme map
 
@@ -823,52 +746,8 @@ macOS apps such as Finder and System Settings only expose limited public theming
 
 ## Wallpaper rotation
 
-Wallpapers live in `wallpapers/`. The installed helper:
-
-```sh
-rice-random-wallpaper
-```
-
-sets one randomly across all desktops. `scripts/start-services.sh` applies one immediately at startup, and the display-route helper reapplies the cached wallpaper after display changes so plugged-in monitors repaint correctly. Automatic rotation is handled by the hidden SketchyBar item `wallpaper_rotation` every 1800 seconds instead of a LaunchAgent, so macOS does not show a separate “background activity” notification for the rice helper.
-
-## Spotlight replacement
-
-Native Spotlight did not expose a reliable scriptable way to show the search panel from inside skhd mode on this macOS build, so `Command+Space`, then `Space`, opens Raycast instead.
-
-| Tool | Best for | Notes |
-| --- | --- | --- |
-| Raycast | Current replacement | Fast keyboard launcher with extensions, snippets, quicklinks, hotkeys, aliases, window tools, and optional AI. Best overall fit for this rice. |
-| Alfred | Mature power-user workflows | Excellent app/file/web search; advanced workflows and clipboard/snippets require the paid Powerpack. |
-| LaunchBar | Classic keyboard-first launcher | Strong file browsing, indexing rules, actions, and scripts; paid and more traditional. |
-| Quicksilver | Free open-source launcher | Keyboard launcher with plugins, actions, triggers, theming, and smart learning; good if open source matters more than modern polish. |
-| Monarch | Polished commercial launcher | Calculator, system controls, clipboard history, notes, custom commands, and bookmarks; newer and paid after trial. |
-
-Current choice: keep the lightweight Karabiner leader for rice shortcuts, and use Raycast as the full search layer behind the double-space fallback.
+The hidden SketchyBar item `wallpaper_rotation` runs `rice-v2-random-wallpaper` every 1,800 seconds. The helper uses the native setter built by desktop setup and remembers the previous selection under `~/.local/state/macbook-rice-v2/`.
 
 ## Screenshot capture
 
-The region screenshot shortcut uses macOS built-in `screencapture`:
-
-```sh
-/usr/sbin/screencapture -i -s -c -x
-```
-
-`-i` starts interactive capture, `-s` keeps it in region-selection mode, `-c` copies to the clipboard, and `-x` suppresses the camera sound.
-
-Third-party options researched:
-
-| Tool | Notes |
-| --- | --- |
-| Shottr | Lightweight Mac screenshot app with annotation, scrolling screenshots, measurement tools, and auto-copy settings. Good upgrade if built-in capture feels too basic. |
-| CleanShot X | Polished commercial screenshot/recording suite with overlay, annotation, sharing, and clipboard workflows. Best paid option. |
-| Flameshot | Great Linux-style annotating screenshot tool, but its macOS story is less native than the built-in command for this simple clipboard workflow. |
-
-## Trusted unverified downloads
-
-For trusted files that macOS blocks with “Apple could not verify this is free of malware”, use the per-file helper instead of disabling Gatekeeper globally:
-
-```sh
-rice-open-trusted-download ~/Downloads/file-name
-```
-
-The helper only works on files in `~/Downloads` or `~/Desktop`; it removes the quarantine flag from that one file, makes Mach-O/script files executable, then opens it. Do not use it on files you do not trust.
+`Command+Space`, then `P` or `S`, runs `rice-v2-region-screenshot`. It uses macOS `screencapture` to select a region and puts the PNG and its temporary path on the clipboard. Karabiner routes `Command+Shift+3` to AeroSpace instead of capturing the screen.

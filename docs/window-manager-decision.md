@@ -1,10 +1,8 @@
 # Window manager decision: AeroSpace vs yabai
 
-## Original decision
+## Current decision
 
-Use **AeroSpace** for the first implementation.
-
-Keep **yabai + skhd** documented as the advanced alternative if we later decide we need deeper scripting, native macOS Spaces manipulation, or yabai-specific layout features enough to accept more setup complexity and possible SIP tradeoffs.
+Use **AeroSpace** for tiling, virtual workspaces and keyboard bindings. Yabai runs in float-only mode for hover focus. There is no second tiling profile or scripting addition. See the [keyboard map](macos-keybindings.md).
 
 ## Why this matters
 
@@ -130,35 +128,4 @@ When to switch to yabai later:
 - We want to follow an existing yabai + skhd + SketchyBar rice exactly.
 - AeroSpace performance or beta limitations become a real blocker after testing.
 
-## Final project stance
-
-Start with:
-
-```text
-AeroSpace + Karabiner-Elements + SketchyBar + JankyBorders
-```
-
-Keep this fallback path documented:
-
-```text
-yabai + skhd + SketchyBar + JankyBorders
-```
-
-Do not delete the yabai option from the project. It remains the power-user alternative, but not the safest first implementation.
-
-## Current v2 state
-
-MacBook Rice v2 uses:
-
-```text
-AeroSpace + float-only Yabai + SketchyBar + JankyBorders
-```
-
-AeroSpace owns tiling, virtual workspaces, and all v2 keyboard bindings.
-Yabai is retained only for hover focus with a float-only layout, so it does
-not compete with AeroSpace for window placement or workspace switching. The
-v2 installer removes the legacy `skhd` service and formula because its old
-Yabai `Command+1..9` bindings would intercept the v2 workspace shortcuts.
-
-The `yabai + skhd + SketchyBar + JankyBorders` setup remains documented as a
-legacy fallback in `docs/yabai-migration.md`, not as a v2 runtime.
+The desktop installer removes the old `skhd` service and formula because its Yabai bindings would intercept AeroSpace workspace shortcuts.

@@ -22,31 +22,32 @@ sixel_fraction = 15
 
 [opener]
 edit = [
-  { run = 'code %s', orphan = true, desc = "VS Code" },
   { run = '$EDITOR %s', block = true, desc = "$EDITOR" }
 ]
 open = [
   { run = 'open %s', orphan = true, desc = "Open" }
 ]
+video = [
+  { run = 'open %s', orphan = true, desc = "Open video" }
+]
 reveal = [
   { run = 'open -R %s1', orphan = true, desc = "Reveal in Finder" }
 ]
-code_dir = [
-  { run = 'code %s1', orphan = true, desc = "Open folder in VS Code" }
-]
 terminal = [
-  { run = 'rice-ghostty-here %s1', orphan = true, desc = "Open Ghostty here" }
+  { run = 'rice-v2-open-terminal %s1', orphan = true, desc = "Open Ghostty here" }
 ]
 extract = [
-  { run = 'rice-yazi-extract %s1', block = true, desc = "Extract archive here" }
+  { run = 'rice-v2-yazi-extract %s1', block = true, desc = "Extract archive here" }
 ]
 zip = [
-  { run = 'rice-yazi-compress %s', block = true, desc = "Create zip archive" }
+  { run = 'rice-v2-yazi-compress %s', block = true, desc = "Create zip archive" }
 ]
 
 [open]
 prepend_rules = [
-  { url = "*/", use = [ "open", "code_dir", "terminal", "reveal" ] },
+  { url = "*/", use = [ "open", "terminal", "reveal" ] },
+  { url = "*.torrent", use = [ "open", "reveal" ] },
+  { mime = "video/*", use = [ "video", "open", "reveal" ] },
   { url = "*.{zip,rar,7z,tar,gz,tgz,bz2,xz}", use = [ "extract", "open", "reveal" ] },
   { mime = "text/*", use = [ "edit", "open", "reveal" ] },
   { mime = "application/json", use = [ "edit", "open", "reveal" ] },

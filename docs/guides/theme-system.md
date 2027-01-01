@@ -34,7 +34,7 @@ visual accent.
 | Codex CLI syntax theme | `dotfiles/common/.codex/themes/eva-01.tmTheme` |
 | Antigravity CLI theme and footer | `dotfiles/common/.config/agy/eva-01.json` |
 | Linux window borders | `dotfiles/linux/.config/hypr/config/` |
-| macOS completion and menu bar | `dotfiles/macos/.zshrc` and `dotfiles/macos/.config/sketchybar/` |
+| macOS shell and menu bar | `dotfiles/macos/.config/fish/config.fish` and `dotfiles/macos/.config/macbook-rice-v2/sketchybar/` |
 | Palette preview | `theme-preview/` and `docs/eva01-palette.svg` |
 
 The common layer is installed first. The selected OS layer is installed

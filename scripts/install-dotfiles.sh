@@ -83,6 +83,10 @@ install_file() {
     backup_relative="${target_path#"$HOME"/}"
   fi
 
+  if [[ "$platform" == macos && -f "$target_path" && ! -L "$target_path" && ! -L "$source_path" ]] &&
+    cmp -s "$source_path" "$target_path" && [[ ! -x "$source_path" || -x "$target_path" ]]; then
+    return
+  fi
   backup_target "$backup_relative" "$target_path"
 
   if [[ -d "$target_path" && ! -L "$target_path" ]]; then
@@ -142,6 +146,15 @@ install_layer() {
     local relative_path="${source_path#"$source_dir"/}"
     if [[ "$skip_zen" == "yes" && ( "$relative_path" == "zen" || "$relative_path" == zen/* ) ]]; then
       continue
+    fi
+    if [[ "$platform" == macos ]]; then
+      # Fish supplies the macOS Copilot wrapper. Never install the Linux --allow-all launcher.
+      if [[ "$relative_path" == bin/copilot || "$relative_path" == .config/ghostty/config.in ]]; then
+        continue
+      fi
+      if [[ "$source_dir" == "$COMMON_DIR" && -f "$PLATFORM_DIR/$relative_path" ]]; then
+        continue
+      fi
     fi
     if [[ "$relative_path" == ".local/bin/agy" ]] && ! preserve_agy_cli; then
       continue
@@ -261,6 +274,26 @@ if [[ "$platform" == "linux" && -f "$HOME/.local/bin/noctalia" \
   cp -p "$HOME/.local/bin/noctalia" "$HOME/.local/libexec/noctalia-eva"
 fi
 
+if [[ "$platform" == macos ]]; then
+  fish_binary="$(type -P fish || true)"
+  if [[ -z "$fish_binary" ]]; then
+    echo 'Fish is required for Ghostty. Run scripts/bootstrap.sh macos first.' >&2
+    exit 1
+  fi
+  ghostty_config="$(mktemp)"
+  trap 'rm -f "$ghostty_config"' EXIT
+  python3 - "$PLATFORM_DIR/.config/ghostty/config.in" "$fish_binary" > "$ghostty_config" <<'PY'
+from pathlib import Path
+import shlex, sys
+
+template = Path(sys.argv[1]).read_text()
+if template.count('@RICE_V2_FISH_BINARY@') != 1:
+    raise SystemExit('Invalid Fish command placeholder in Ghostty template')
+print(template.replace('@RICE_V2_FISH_BINARY@', shlex.quote(sys.argv[2])), end='')
+PY
+  install_file "$ghostty_config" .config/ghostty/config
+fi
+
 install_layer "$COMMON_DIR" yes
 install_layer "$PLATFORM_DIR" no
 install_codex_shell_integration
@@ -313,7 +346,7 @@ fi
 
 if [[ -d "$ROOT_DIR/wallpapers" ]]; then
   if [[ "$platform" == "macos" ]]; then
-    install_tree_to_root "$ROOT_DIR/wallpapers" "$HOME/.local/share/macbook-linux-rice/wallpapers"
+    install_tree_to_root "$ROOT_DIR/wallpapers" "$HOME/.local/share/macbook-rice-v2/wallpapers"
   elif [[ "$platform" == "linux" ]]; then
     install_tree_to_root "$ROOT_DIR/wallpapers" "$HOME/Pictures/Wallpapers/EVANGELION"
   fi
@@ -331,10 +364,11 @@ if [[ -d "$COMMON_DIR/zen" ]]; then
   "$ROOT_DIR/scripts/configure-zen.sh" "$COMMON_DIR/zen" "$BACKUP_DIR/zen"
 fi
 
-chmod u+x "$HOME/bin/copilot" "$HOME/bin/code" "$HOME/bin/losslesscut" "$HOME/bin/notes" "$HOME/bin/update" 2>/dev/null || true
-find "$HOME/.local/bin" -type f -name 'rice-*' -exec chmod u+x {} + 2>/dev/null || true
-find "$HOME/.local/bin" -type f \( -name 'screenshot-*' -o -name 'paste-*' \) -exec chmod u+x {} + 2>/dev/null || true
-chmod u+x "$HOME/.config/sketchybar/sketchybarrc" "$HOME/.config/sketchybar/plugins/"*.sh 2>/dev/null || true
+if [[ "$platform" == linux ]]; then
+  chmod u+x "$HOME/bin/copilot" "$HOME/bin/code" "$HOME/bin/losslesscut" "$HOME/bin/notes" "$HOME/bin/update" 2>/dev/null || true
+  find "$HOME/.local/bin" -type f -name 'rice-*' -exec chmod u+x {} + 2>/dev/null || true
+  find "$HOME/.local/bin" -type f \( -name 'screenshot-*' -o -name 'paste-*' \) -exec chmod u+x {} + 2>/dev/null || true
+fi
 rm -rf "$BACKUP_MARKER_DIR"
 
 echo "Installed common EVA-01 configuration and the $platform platform layer."
@@ -342,6 +376,5 @@ echo "Backups, if any, are in:"
 echo "  $BACKUP_DIR"
 if [[ "$platform" == "macos" ]]; then
   echo
-  echo "Karabiner: the 'MacBook Linux Rice' profile maps right Command to HyprMod."
-  echo "yabai/skhd: grant Accessibility permission when prompted, then run scripts/start-services.sh."
+  echo 'For full desktop setup, run scripts/macos/install-desktop.sh.'
 fi

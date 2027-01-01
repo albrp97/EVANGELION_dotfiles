@@ -7,7 +7,7 @@ float lineDistance(vec2 point, vec2 start, vec2 end) {
     vec2 segment = end - start;
     float denom = max(dot(segment, segment), 0.001);
     float t = clamp(dot(point - start, segment) / denom, 0.0, 1.0);
-    return length(point - (start + segment * t));
+    return length(point - (start + t * segment));
 }
 
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
@@ -29,7 +29,11 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec3 evaPurple = vec3(0.706, 0.553, 0.859);
 
     float trailWidth = max(max(iCurrentCursor.z, iCurrentCursor.w) * 0.72, 10.0);
-    float trail = 1.0 - smoothstep(trailWidth * 0.15, trailWidth, lineDistance(fragCoord, previousCenter, currentCenter));
+    float trail = 1.0 - smoothstep(
+        trailWidth * 0.15,
+        trailWidth,
+        lineDistance(fragCoord, previousCenter, currentCenter)
+    );
     trail *= fade * moved * 0.55;
 
     vec2 halfCursor = max(iCurrentCursor.zw * 0.5, vec2(5.0));

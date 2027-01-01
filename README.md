@@ -9,10 +9,8 @@ Reproducible Pastel EVA-01 dotfiles for macOS and Arch-based Linux, with a share
 ```text
 dotfiles/common/   Shared Starship, Yazi, btop, Fastfetch, Kitty, Copilot,
                    VS Code theme/icons, and Zen browser styling.
-dotfiles/macos/    legacy yabai/skhd, SketchyBar, Karabiner, macOS helpers,
-                   macOS application settings, and launch agents.
-dotfiles/macos-v2/ AeroSpace, float-only Yabai hover focus, SketchyBar,
-                   JankyBorders, and the v2 desktop installer.
+dotfiles/macos/    AeroSpace, float-only Yabai hover focus, SketchyBar,
+                   JankyBorders, Karabiner, Fish, Ghostty and app settings.
 dotfiles/linux/    Hyprland, Noctalia, Fish, Kitty/Ghostty, Code OSS,
                    qBittorrent, Vivaldi, staged updates,
                    clipboard/screenshot helpers, and UWSM.
@@ -36,26 +34,22 @@ The platform can also be selected explicitly:
 ./scripts/bootstrap.sh linux
 ```
 
-Install the dotfiles with a timestamped backup:
+**macOS:** install the desktop after bootstrap. This includes the shared and macOS dotfiles, builds native helpers, patches the VS Code background, registers the `.command` handler, configures shortcuts and starts desktop services. Both bootstrap and desktop setup remove conflicting skhd services and the skhd formula.
 
 ```sh
-./scripts/install-dotfiles.sh
+./scripts/macos/install-desktop.sh
 ```
 
-On Linux, finish the Code OSS transparency bundle after Code OSS is installed:
+Use `./scripts/install-dotfiles.sh macos` for a file-only refresh without changing services or system preferences. `./scripts/apply-macos-defaults.sh` is optional and changes system appearance, Dock, Finder and keyboard defaults.
+
+**Linux:** install the dotfiles, then finish the Code OSS transparency bundle after Code OSS is installed:
 
 ```sh
+./scripts/install-dotfiles.sh linux
 ./scripts/linux/apply-code-transparency.sh
 ```
 
 The generated Code OSS bundle stays in `~/.local/share/rice-code-transparent` and is not tracked. Re-run the script after Code OSS updates.
-
-On macOS, apply the system settings and start the rice services:
-
-```sh
-./scripts/apply-macos-defaults.sh
-./scripts/start-services.sh
-```
 
 Zen profiles are detected automatically by the installer. If Zen was installed after the dotfiles, run:
 
@@ -74,23 +68,16 @@ The [HarmonicCoding runtime](https://github.com/albrp97/HarmonicCoding#install-e
 - Pastel EVA-01 colors are used by Ghostty, Kitty, btop, Starship, Yazi, Fastfetch, VS Code, Zen, qBittorrent, Vivaldi, and Copilot.
 - Launch `codex` in Ghostty for EVA-01 colors and a transparent input. Use `codex-classic` for the regular CLI. See the [theme guide](docs/guides/theme-system.md#codex-cli).
 - Launch `agy` in Ghostty for the matching [Antigravity CLI theme](docs/guides/theme-system.md#antigravity-cli). Use `agy-classic` for the regular CLI.
-- `~/bin/copilot` forces the Copilot CLI into the terminal's EVA ANSI palette and enables the existing approval behavior.
+- Copilot uses the terminal's EVA ANSI palette. The macOS Fish function keeps standard approvals; the Linux `~/bin/copilot` wrapper passes `--allow-all`.
 - The local VS Code/Code OSS extension provides the `EVA-01 Pastel` color theme and icons.
 - Yazi plugins, archive helpers, the Starship header, and Git metadata are shared between both systems.
 - Linux uses `~/bin/update` for categorized pacman, AUR, and Flatpak reports. Non-important packages wait three days after first observation; important system packages are due immediately.
 
 ## macOS layer
 
-The legacy macOS configuration uses yabai/skhd for tiling and bindings.
-MacBook Rice v2 uses AeroSpace for tiling and virtual workspaces, keeps Yabai
-in float-only mode for hover focus, and uses Karabiner for the right-Command
-HyprMod, SketchyBar for the top bar, JankyBorders for focus borders, and
-Ghostty for the terminal. Apply v2 with
-`scripts/macos-v2/bootstrap-tools.sh` and
-`scripts/macos-v2/install-desktop.sh`; v2 removes the legacy skhd service so
-the old Yabai workspace bindings cannot compete with AeroSpace.
+AeroSpace owns tiling and virtual workspaces. Yabai runs in float-only mode for hover focus. Karabiner supplies the `Command+Space` launcher and an optional right-Command HyprMod rule. SketchyBar, JankyBorders and LinearMouse provide the top bar, focus borders and mouse settings.
 
-After installation, grant Accessibility/Input Monitoring permissions to the applications macOS requests. See [docs/user-guide.md](docs/user-guide.md), [docs/manual-config.md](docs/manual-config.md), and [docs/yabai-migration.md](docs/yabai-migration.md).
+Desktop setup opens or reloads AeroSpace. Grant the required Accessibility and Input Monitoring permissions when prompted, then rerun setup if a service could not start. Existing `rice-v2-*` helper names, launch labels and state paths are retained for upgrades. See the [keyboard map](docs/macos-keybindings.md) and [configuration map](docs/manual-config.md).
 
 ## Linux layer
 
@@ -108,7 +95,7 @@ Every dotfile installation preserves existing target files under:
 ~/.macbook-linux-rice-backup/<platform>/<timestamp>/
 ```
 
-The repository does not contain generated Code OSS bundles, browser profiles, package caches, or secrets.
+The macOS desktop installer also backs up replaced native helpers and Karabiner settings under `~/.macbook-rice-v2-backup/`. It backs up and unloads the retired `com.macbook-linux-rice.borders` agent only if its file still matches the original. Customized agents are left in place. The repository does not contain generated Code OSS bundles, browser profiles, package caches, or secrets.
 
 Theme roles and the palette update workflow are documented in
 [docs/guides/theme-system.md](docs/guides/theme-system.md). Zen browser
