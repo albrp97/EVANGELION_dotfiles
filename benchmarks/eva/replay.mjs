@@ -19,8 +19,21 @@ const estimate=input=>Math.ceil(JSON.stringify(input).length/4);
 function planned(ai,role,input,rows,cfg) {
   const tokens=estimate(input);
   const output=role==='observer'?Math.max(1,Math.ceil(tokens*cfg.noteRatio)):
-    role==='summary'?cfg.summaryTokens:cfg.answerTokens;
-  const content=role==='observer'?JSON.stringify([{kind:'fact',sources:rows.map(r=>r.id),text:'x'.repeat(Math.max(1,4*output-60-11*rows.length))}]):'x'.repeat(output*4);
+    role==='summary'||role==='reflector'?cfg.summaryTokens:cfg.answerTokens;
+  let content='x'.repeat(output*4);
+  if(role==='observer') content=JSON.stringify([{kind:'fact',sources:rows.map(r=>r.id),text:'x'.repeat(Math.max(1,4*output-60-11*rows.length))}]);
+  if(role==='reflector') {
+    // Forecast room for future observations, not the quality of model edits.
+    const {notes,targetChars}=JSON.parse(input.messages[0].content);
+    let space=targetChars; const archive=[],merge=[];
+    for(const n of notes.reverse()) {
+      const room=space-n.sources.join(',').length-10;
+      if(room<=0) {archive.push(n.id);continue;}
+      if(n.text.length>room) merge.push({from:[n.id],kind:'fact',text:n.text.slice(0,room)});
+      space=room-n.text.length;
+    }
+    content=JSON.stringify({archive,merge});
+  }
   const msg=ai.fauxAssistantMessage(content);
   msg.usage={...msg.usage,input:tokens,output,totalTokens:tokens+output,cacheRead:0,cacheWrite:0};
   return {async *[Symbol.asyncIterator](){yield {type:'text_delta'};},result:async()=>msg};
@@ -41,7 +54,7 @@ export async function replay(pi,item,arm,profile,cfg,live) {
   const threshold=window-settings.reserveTokens;
   const budget=policy.tuning(item.mode,window);
   const start=performance.now();
-  const result={id:item.id,category:item.category??item.mode,mode:item.mode,arm,profile,calls:[],cuts:[],correct:null,status:'ok'};
+  const result={id:item.id,category:item.category??item.mode,mode:item.mode,arm,profile,calls:[],cuts:[],reflections:[],correct:null,status:'ok'};
   const finish=()=>({...result,elapsedMs:live?Math.round(performance.now()-start):0});
   const sm=sdk.SessionManager.inMemory(pi.dir);
   const projected=()=>sm.buildSessionProjection().messages;
@@ -51,7 +64,8 @@ export async function replay(pi,item,arm,profile,cfg,live) {
     let rows;
     if(role==='observer') {
       rows=JSON.parse(input.messages[0].content);
-      if(arm==='filtered') {
+      if(!Array.isArray(rows)) role='reflector';
+      else if(arm==='filtered') {
         rows=selective(rows,item.mode);
         input={...input,messages:[{...input.messages[0],content:JSON.stringify(rows)}]};
       }
@@ -87,19 +101,26 @@ export async function replay(pi,item,arm,profile,cfg,live) {
       hasConfiguredAuth:()=>true,streamSimple:(_m,input,opts)=>request('observer',helper,input,opts)}};
   let settled;
   const mem=memory.createMemory({on(){},registerTool(){},getSettings:()=>({compaction:{enabled:false}}),
-    appendEntry:(key,data)=>sm.appendCustomEntry(key,data),
+    appendEntry:(key,data)=>{
+      if(key===memory.reflectionKey) result.reflections.push({before:Math.ceil(data.before/3),after:Math.ceil(memory.noteSize(data.notes)/3),through:data.through});
+      sm.appendCustomEntry(key,data);
+    },
     appendUsage:r=>sm.appendUsage(r.kind,r.provider,r.model,r.usage)},()=>prefs,()=>{
       if(!mem.activity()) settled?.();
     });
   const state=()=>memory.coverage(sm.getBranch(),item.mode);
   async function catchUp() {
-    if(!observer||size()<budget.start||!memory.nextBatch(state(),budget).length) return;
+    if(!observer||size()<budget.start) return;
+    const before=state();
+    if(!memory.nextBatch(before,budget).length&&!memory.reflectionPlan(before,budget)) return;
     const wait=new Promise(resolve=>{settled=resolve;});
     mem.start(ctx);
     if(mem.activity()) await wait;
     settled=undefined;
     if(fatal) throw fatal;
-    if(memory.nextBatch(state(),budget).length) result.observerIncomplete=true;
+    const after=state();
+    if(memory.nextBatch(after,budget).length) result.observerIncomplete=true;
+    if(memory.reflectionPlan(after,budget)) result.reflectionIncomplete=true;
   }
   async function cut(force) {
     const before=size();

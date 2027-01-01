@@ -8,6 +8,7 @@ type ObservationStats = {
   pending: number; batch: number; tail: number; pool: number; checkpoint?: number;
   notes: number; noteChars: number; sourceChars: number; combined: number;
   usage?: { input: number; output: number }; warning?: string;
+  reflection?: { trigger: number; target: number; active: number; running: boolean; cycles: number; input: number; output: number };
 };
 type MemoryStatus = {
   model: string; target?: number; preparation: string; last: string;
@@ -54,9 +55,15 @@ export function contextStatus(ctx: ExtensionContext, settings: Settings, options
     const saved = Math.ceil(o.noteChars / 4);
     const reduction = o.sourceChars ? Math.floor(100 * (1 - o.noteChars / o.sourceChars)) : 0;
     const ratio = reduction > 0 ? ` · ~${reduction}% smaller than source` : "";
-    info("Saved notes", `${number(o.notes)} ${o.notes === 1 ? "note" : "notes"} · ~${number(saved)} tokens${ratio}`);
+    const r = o.reflection;
+    info(r?.cycles ? "Active notes" : "Saved notes", `${number(o.notes)} ${o.notes === 1 ? "note" : "notes"} · ~${number(saved)} tokens${ratio}`);
     if (o.usage) info("Observer I/O", `${number(o.usage.input)} input · ${number(o.usage.output)} output tokens`);
     else if (o.combined) info("Observer I/O", `${number(o.combined)} tokens · split unavailable`);
+    if (r) {
+      info("Reflector", `${r.running ? "reflecting" : "idle"} · ${r.cycles} ${r.cycles === 1 ? "cycle" : "cycles"} · ~${number(r.active)} eligible`);
+      if (r.input || r.output) info("Reflect I/O", `${number(r.input)} input · ${number(r.output)} output tokens`);
+      if (options.details) info("Reflection", `${number(r.trigger)} trigger → ${number(r.target)} target tokens`);
+    }
   } else line("Observer off");
   const target = memory.target === undefined ? "manual" : `target ~${number(memory.target)}`;
   info("Compaction", `${target} · ${memory.model} backup ${memory.preparation}`);

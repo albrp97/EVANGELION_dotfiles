@@ -131,12 +131,18 @@ skills and tools.
   EVA checkpoint is available, **Checkpoint** instead shows its estimated size
   against the combined budget: the earlier summary plus a separate allowance
   for new observations (20K Coding, 25K Research on Astra 272K).
-- **Saved notes** estimates all current note lines with citations at four
+- **Saved notes** (**Active notes** after reflection) estimates current note lines with citations at four
   characters per token. The reduction compares character counts with covered
   source text, not actual context savings. **Observer I/O** is separate: input
   (including cache) and output (including reasoning and formatting) reported for
   recorded batches since the last traditional compaction. Older records without
   the split show their combined count. Neither figure is added to active context.
+- **Reflector** shows successful cycles since the last traditional cut and the
+  estimated notes eligible outside the recent tail. It uses the Observer route
+  only under pressure. **Reflect I/O** reports its usage separately. On Astra,
+  reflection starts at ~16K Coding or ~20K Research and targets ~10K or ~12.5K
+  respectively (three characters per token for checkpoint budgeting). The
+  original evidence stays available via `eva_recall`; Standard does neither job.
 
 ### Background compaction
 
@@ -151,7 +157,7 @@ chat model. With Astra's 272K window and default Pi settings:
 | Research | From 190K only if an EVA checkpoint is at risk | At a safe request boundary from 210K, or `/compact` |
 
 `/context status` shows whether a preventive summary is preparing or prepared.
-The footer shows `↻` for observation, `…` for traditional summarization and `≡`
+The footer shows `↻` for observation, `◇` for reflection, `…` for traditional summarization and `≡`
 for checkpoint assembly. A valid EVA checkpoint always wins. Otherwise plain
 `/compact` or automatic compaction can reuse a prepared summary. Later messages
 stay verbatim. Preparation alone does not shorten the conversation.

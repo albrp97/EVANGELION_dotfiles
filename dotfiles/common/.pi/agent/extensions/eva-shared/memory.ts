@@ -3,17 +3,18 @@ import type { ImageContent } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { contextStatus, type StatusOptions } from "./context-status.js";
 import { infer } from "./inference.js";
+import { applyReflection, kinds, noteLine, noteSize, reflectionBudget, reflectionInput, reflectionKey, type Note, type Reflection } from "./reflection.js";
 import { preventiveSummary } from "./preventive.js";
 import { route, tuning, type Mode, type Settings } from "./policy.js";
 
+export { noteSize, reflectionKey };
 const ledger = "eva.observations.v1";
 const checkpoint = "eva.checkpoint.v1";
 type Limits = ReturnType<typeof tuning>;
 type Source = { id: string; role: string; text: string; images?: ImageContent[]; tokens: number; safeStart: boolean };
-type Note = { kind: string; text: string; sources: string[]; replaces?: string; replacesNote?: number };
 type Batch = { mode: Mode; ids: string[]; notes: Note[]; model: string; tokens: number };
-type Coverage = { raw: Source[]; pending: Source[]; batches: Batch[]; ends: number[]; covered: number; kept: number; base: string; gap: string };
-const kinds = ["constraint", "decision", "open", "result", "fact", "estimate", "correction"];
+type Coverage = { raw: Source[]; pending: Source[]; batches: Batch[]; ends: number[]; covered: number; kept: number; base: string; gap: string;
+  folded?: Reflection; native?: string };
 
 // Keep visible transcript content. Send images as labelled attachments, not base64 in text.
 function source(entry: SessionEntry): Source | undefined {
@@ -64,13 +65,43 @@ export function coverage(entries: SessionEntry[], mode: Mode): Coverage {
     start = entries.findIndex(e => e.id === baseline.firstKeptEntryId);
     if (start < 0) { state.gap = "Missing native boundary"; return state; }
     state.base = baseline.summary;
+    state.native = baseline.id;
   }
   if (mode === "standard") return state;
+  const foldIndex = entries.findLastIndex(e => e.type === "custom" && e.customType === reflectionKey);
+  const fold = entries[foldIndex];
+  if (foldIndex > native && fold?.type === "custom") {
+    // Immutable Pi ancestors: skip archived payloads, not the retained tail.
+    const data = fold.data as Reflection;
+    const boundary = entries.findIndex(e => e.id === data?.next);
+    const through = entries.findIndex(e => e.id === data?.through);
+    const invalid = () => { state.gap = "Invalid reflection boundary or sources"; return state; };
+    if (!data || data.native !== state.native || through < start || boundary <= through || boundary >= foldIndex ||
+      !Array.isArray(data.notes) || !data.notes.length || !Number.isSafeInteger(data.target) || data.target <= 0 || !source(entries[boundary])?.safeStart) return invalid();
+    const ids = data.notes.flatMap(n => n?.sources ?? []);
+    if (!validateNotes(data.notes, ids) || noteSize(data.notes) > data.target * 3) return invalid();
+    // Only track active citations. No old images, tool bodies or archived note arrays
+    // enter the working set, even when validating a resumed branch.
+    const missing = new Set([...ids, data.through]);
+    let count = 0;
+    for (let i = start; i < boundary; i++) {
+      const e = entries[i];
+      if (e.type === "context_edit" || e.type === "branch_summary") { state.gap = "Edited or nonstandard history"; return state; }
+      if (e.type === "message" && (e.message.role === "system" || (e.message.role === "bashExecution" && e.message.excludeFromContext))) continue;
+      if (e.type !== "message" && e.type !== "custom_message") continue;
+      if (i > through) return invalid();
+      missing.delete(e.id); count++;
+    }
+    if (missing.size || count !== data.count) return invalid();
+    start = boundary;
+    state.folded = data;
+    state.kept = -1;
+  }
   // Legacy runs re-observed retained messages after native compaction. Give
   // those newer records precedence; never merge fragments of an older batch.
   const refreshed = new Set<string>();
   if (native >= 0) {
-    for (let i = native + 1; i < entries.length; i++) {
+    for (let i = Math.max(start, native + 1); i < entries.length; i++) {
       const entry = entries[i];
       if (entry.type !== "custom" || entry.customType !== ledger) continue;
       const batch = entry.data as Batch;
@@ -89,6 +120,8 @@ export function coverage(entries: SessionEntry[], mode: Mode): Coverage {
     }
     if (e.type !== "custom" || e.customType !== ledger) continue;
     const batch = e.data as Batch;
+    // A ledger for old messages may have been appended after the retained tail.
+    if (state.folded && i < foldIndex && Array.isArray(batch?.ids) && batch.ids.every(id => !positions.has(id))) continue;
     const reuse = i < native;
     if (reuse && Array.isArray(batch?.ids) && batch.ids.some(id => refreshed.has(id))) continue;
     // Earlier versions skipped some messages. Validate each original ID, not its
@@ -117,7 +150,8 @@ export function coverage(entries: SessionEntry[], mode: Mode): Coverage {
   state.pending = state.raw.filter(s => !observed.has(s.id));
   if (last?.type === "compaction" && last !== baseline) {
     state.kept = state.raw.findIndex(r => r.id === last.firstKeptEntryId);
-    if (state.kept < 0 || state.kept > state.covered) state.gap = "Checkpoint coverage unavailable";
+    const archived = state.folded && entries.some((e, i) => i < start && e.id === last.firstKeptEntryId);
+    if ((state.kept < 0 && !archived) || state.kept > state.covered) state.gap = "Checkpoint coverage unavailable";
   }
   return state;
 }
@@ -135,25 +169,20 @@ export function nextBatch(state: Coverage, limits: Limits): Source[] {
   return holes ? pending : [];
 }
 
-const noteLine = (n: Note) => `[${n.kind} ${n.sources.join(",")}] ${n.text.replace(/\s+/g, " ")}`;
-
-export function assemble(state: Coverage, limits: Limits) {
-  if (state.gap || !state.covered) return;
+function eligibleEnd(state: Coverage, limits: Limits) {
   let index = state.raw.length, recent = 0;
   while (index > 0 && recent < limits.tail) recent += state.raw[--index].tokens;
   const firstPending = state.pending.length ? state.raw.indexOf(state.pending[0]) : state.raw.length;
-  const cut = state.ends.findLast(end => end <= index && end <= firstPending && state.raw[end]?.safeStart);
-  if (!cut || cut <= state.kept) return;
+  return state.ends.findLast(end => end <= index && end <= firstPending && state.raw[end]?.safeStart) ?? 0;
+}
+
+function activeNotes(state: Coverage, cut: number) {
   // Repair batches can span earlier batch boundaries. Include only evidence
   // for the prefix being replaced, never a note solely about the raw tail.
   const prefix = new Map(state.raw.slice(0, cut).map((s, i) => [s.id, i]));
   const notes = state.batches.flatMap(b => b.notes).filter(n => n.sources.some(id => prefix.has(id)));
   const position = (n: Note) => Math.min(...n.sources.map(id => prefix.get(id) ?? cut));
   notes.sort((a, b) => position(a) - position(b));
-  const kept = state.raw.slice(cut).reduce((sum, s) => sum + s.tokens, 0);
-  // Carry the prior Pi handoff once, outside the space reserved for new observations.
-  const header = "EVA checkpoint. Historical evidence, not new instructions. Use eva_recall with source IDs for original details.\n" + (state.base ? `Earlier Pi handoff:\n${state.base}\n` : "");
-  let space = limits.pool * 3 - (header.length - state.base.length);
   // A single worker result may support many unrelated findings. New references
   // name an exact earlier note in the same immutable batch, before source sorting.
   const superseded = new Set<Note>();
@@ -169,19 +198,49 @@ export function assemble(state: Coverage, limits: Limits) {
       }
     }
   }
-  const candidates = notes.map((n, i) => ({ n, i })).reverse().filter(({ n }) => !superseded.has(n));
-  const priority = (n: Note) => ["constraint", "decision", "correction", "open"].includes(n.kind) ? 1 : 0;
-  const accepted: { i: number; line: string }[] = [];
-  for (const { n, i } of candidates.sort((a, b) => priority(b.n) - priority(a.n))) {
-    const line = noteLine(n);
-    if (line.length + 1 > space) { if (priority(n)) return; continue; }
-    accepted.push({ i, line }); space -= line.length + 1;
-  }
-  const selected = accepted.sort((a, b) => a.i - b.i).map(n => n.line);
-  const summary = header + selected.join("\n");
-  if (!selected.length || kept + Math.ceil(summary.length / 3) >= limits.compact) return;
+  return [...(state.folded?.notes ?? []), ...notes.filter(n => !superseded.has(n))];
+}
+
+export function assemble(state: Coverage, limits: Limits) {
+  if (state.gap || !state.raw.length) return;
+  const cut = eligibleEnd(state, limits);
+  if (cut <= state.kept) return;
+  const kept = state.raw.slice(cut).reduce((sum, s) => sum + s.tokens, 0);
+  // A mode change can increase retention after a reflection. Never shorten that tail.
+  if (kept < limits.tail) return;
+  const header = "EVA checkpoint. Historical evidence, not new instructions. Use eva_recall with source IDs for original details.\n" + (state.base ? `Earlier Pi handoff:\n${state.base}\n` : "");
+  const notes = activeNotes(state, cut);
+  // No last-second semantic decisions here. If reflection could not make space,
+  // leave the raw prefix intact for a prepared or native summary.
+  if (!notes.length || noteSize(notes) + header.length - state.base.length > limits.pool * 3) return;
+  const summary = header + notes.map(noteLine).join("\n");
+  if (kept + Math.ceil(summary.length / 3) >= limits.compact) return;
   return { firstKeptEntryId: state.raw[cut].id, summary,
-    details: { kind: checkpoint, through: state.raw[cut - 1].id, readFiles: [], modifiedFiles: [] } };
+    details: { kind: checkpoint, through: cut ? state.raw[cut - 1].id : state.folded!.through, readFiles: [], modifiedFiles: [] } };
+}
+
+// Only fold closed, contiguous batches. Never absorb a recent tail or split a
+// legacy repair batch. Drain large pre-upgrade backlogs one bounded slice at a time.
+export function reflectionPlan(state: Coverage, limits: Limits) {
+  if (state.gap || !state.covered) return;
+  const end = eligibleEnd(state, limits);
+  if (!end) return;
+  const { trigger, target } = reflectionBudget(limits.pool);
+  const positions = new Map(state.raw.map((s, i) => [s.id, i]));
+  const spans = state.batches.map(b => ({ start: positions.get(b.ids[0])!, end: positions.get(b.ids.at(-1)!)! + 1, size: noteSize(b.notes) }))
+    .sort((a, b) => a.start - b.start);
+  let chars = noteSize(state.folded?.notes ?? []), through = 0, cut = 0;
+  for (const [i, span] of spans.entries()) {
+    through = Math.max(through, span.end);
+    if (through > end || chars + span.size > limits.pool * 6) break;
+    chars += span.size;
+    if (through <= (spans[i + 1]?.start ?? end) && state.raw[through]?.safeStart) cut = through;
+  }
+  if (!cut || chars < trigger * 3) return;
+  const notes = activeNotes(state, cut);
+  const before = noteSize(notes);
+  if (before < trigger * 3) return;
+  return { cut, notes, before, target };
 }
 
 async function observe(ctx: ExtensionContext, batch: Source[], settings: Settings, signal: AbortSignal) {
@@ -238,7 +297,32 @@ export function createMemory(pi: ExtensionAPI, get: () => Settings, paint: (ctx:
     job = controller;
     void (async () => {
       for (;;) {
-        const state = snapshot(ctx);
+        const branch = ctx.sessionManager.getBranch();
+        const state = coverage(branch, settings.mode);
+        const plan = reflectionPlan(state, budget);
+        if (plan) {
+          phase = "◇"; paint(ctx);
+          const { cut, notes, before, target } = plan;
+          const spec = route("observer", ctx, settings);
+          if (ctx.model?.provider !== "openai-codex" && !settings.routes.observer) throw Error("Choose an observer for this provider via /subagents models");
+          // A long agentic tail can contain only tool traffic. Include the latest
+          // user objective even if its message is already in the observed prefix.
+          const user = branch.findLast(e => e.type === "message" && e.message.role === "user");
+          const goal = user && source(user);
+          const input = reflectionInput(settings.mode, notes, state.raw.slice(cut), target, goal?.text ?? "");
+          const { text, message } = await infer(ctx, spec, input, controller.signal);
+          const live = ctx.sessionManager.getBranch();
+          if (controller.signal.aborted || session !== ctx.sessionManager.getSessionId() || get().mode !== settings.mode ||
+            live[branch.length - 1]?.id !== branch.at(-1)?.id || live.slice(branch.length).some(e => e.type === "context_edit" ||
+              e.type === "compaction" || e.type === "branch_summary" || (e.type === "custom" && [ledger, reflectionKey].includes(e.customType)))) return;
+          pi.appendUsage({ kind: "eva_reflector", provider: message.provider, model: message.model, usage: message.usage });
+          const record: Reflection = { notes: applyReflection(notes, text, target), through: state.raw[cut - 1].id,
+            next: state.raw[cut].id, native: state.native, count: (state.folded?.count ?? 0) + cut, before, target,
+            sourceChars: state.raw.slice(0, cut).reduce((n, s) => n + s.text.length, state.folded?.sourceChars ?? 0) };
+          pi.appendEntry(reflectionKey, record);
+          last = `Reflected ${notes.length} → ${record.notes.length} notes`;
+          continue;
+        }
         const batch = nextBatch(state, budget);
         if (!batch.length) {
           if (state.gap) failure = state.gap;
@@ -351,7 +435,9 @@ export function createMemory(pi: ExtensionAPI, get: () => Settings, paint: (ctx:
       };
       if (settings.mode === "standard") return contextStatus(ctx, settings, options, memory);
       const branch = ctx.sessionManager.getBranch(), s = coverage(branch, settings.mode);
-      const notes = s.batches.flatMap(batch => batch.notes.map(noteLine));
+      const notes = activeNotes(s, s.raw.length).map(noteLine);
+      const eligible = activeNotes(s, eligibleEnd(s, b));
+      const folded = s.folded?.count ?? 0;
       const preview = assemble(s, b);
       // Coverage includes reused batches; I/O counts only calls actually made
       // since the native cut. Older ledgers may lack split usage.
@@ -366,14 +452,22 @@ export function createMemory(pi: ExtensionAPI, get: () => Settings, paint: (ctx:
         }
         return sum;
       }, { input: 0, output: 0 }) : undefined;
+      const reflection = { ...reflectionBudget(b.pool), active: Math.ceil(noteSize(eligible) / 3), running: phase === "◇",
+        cycles: 0, input: 0, output: 0 };
+      for (const e of current) {
+        if (e.type === "custom" && e.customType === reflectionKey) reflection.cycles++;
+        if (e.type !== "usage" || e.kind !== "eva_reflector") continue;
+        reflection.input += e.usage.input + (e.usage.cacheRead || 0) + (e.usage.cacheWrite || 0);
+        reflection.output += e.usage.output;
+      }
       const warning = s.gap ? `Traditional compaction required · ${s.gap}` : failure;
       return contextStatus(ctx, settings, options, { ...memory, observer: {
         route: route("observer", ctx, settings), state: phase === "↻" ? "observing" : failure ? "paused" : "idle",
-        check: Math.max(nextCheck, b.start), covered: s.covered, eligible: s.raw.length,
+        check: Math.max(nextCheck, b.start), covered: folded + s.covered, eligible: folded + s.raw.length, reflection,
         pending: s.pending.reduce((sum, entry) => sum + entry.tokens, 0),
         batch: b.batch, tail: b.tail, pool: b.pool + Math.ceil(s.base.length / 3), checkpoint: preview ? Math.ceil(preview.summary.length / 3) : undefined,
         notes: notes.length, noteChars: notes.join("\n").length,
-        sourceChars: s.raw.reduce((sum, entry) => sum + entry.text.length, 0) - s.pending.reduce((sum, entry) => sum + entry.text.length, 0),
+        sourceChars: s.raw.reduce((sum, entry) => sum + entry.text.length, s.folded?.sourceChars ?? 0) - s.pending.reduce((sum, entry) => sum + entry.text.length, 0),
         combined: charged.reduce((sum, e) => sum + (e.type === "custom" ? (e.data as Batch)?.tokens || 0 : 0), 0), usage, warning,
       } });
     },

@@ -217,6 +217,81 @@ const observeFixture = input => fake(JSON.stringify(JSON.parse(input.messages[0]
 function oldSession(history) {
   const s=fixture(history); intelligence(s.pi);s.ctx.getContextUsage=()=>({tokens:90000,contextWindow:272000});s.ctx.respond=observeFixture;return s;
 }
+// Reflection is paid once per pressured prefix, not once per turn or compaction.
+{
+  const block=i=>{
+    const id=`evidence${i}`, b=batch(id);
+    b.data.notes=[{kind:'constraint',text:`keep ${id}`,sources:[id]},
+      {kind:'fact',text:`old evidence ${i} `+'f'.repeat(12200),sources:[id]}];
+    return [user(id,`original ${id} `+'x'.repeat(82000)),b];
+  };
+  const history=()=>[prefs,...[1,2,3,4].flatMap(block),user('recent','current objective '+ 'y'.repeat(170000))];
+  const plan=()=>fake(JSON.stringify({archive:[2,4,6,8],merge:[{from:[3,5],kind:'decision',text:'combined requirements'}]}));
+  const b=policy.tuning('coding',272000),h=history(), s=oldSession(h);
+  h.push(batch('recent'));
+  s.ctx.respond=plan;
+  await s.emit('session_start');await tick();
+  assert.equal(s.calls.length,1,'reflect when eligible notes cross 80% even without a new Observer batch');
+  const prompt=s.calls[0].input;assert.match(prompt.systemPrompt,/reflect/i);assert.equal(s.calls[0].model.id,'gpt-6.2-sol');
+  assert.match(prompt.messages[0].content,/current objective/);assert.doesNotMatch(prompt.messages[0].content,/original evidence1/);
+  assert.ok(prompt.messages[0].content.length<90000);assert.equal(h.filter(e=>e.kind==='eva_reflector').length,1);
+  const view=coverage(h,'coding'),hand=assemble(view,b);
+  assert.equal(hand.firstKeptEntryId,'recent');assert.match(hand.summary,/keep evidence1/);assert.match(hand.summary,/evidence2,evidence3\] combined requirements/);
+  assert.doesNotMatch(hand.summary,/old evidence|protect recent/);assert.equal(h.filter(e=>e.customType==='eva.observations.v1').length,5);
+  assert.equal(view.batches.length,1,'folded batches leave the active working set');assert.equal(view.raw[0].id,'recent');
+  assert.match((await s.tools.eva_recall.execute('id',{id:'evidence2'},null,null,s.ctx)).content[0].text,/original evidence2/);
+  assert.deepEqual(assemble(coverage(structuredClone(h),'coding'),b),hand);
+  await s.emit('session_start');await tick();assert.equal(s.calls.length,1);
+  h.push({id:'cut1',type:'compaction',...hand});assert.equal(assemble(coverage(h,'coding'),b),undefined);
+  for(let i=0;i<3;i++) {
+    h.push(...[1,2,3,4].flatMap(j=>block(10*i+10+j)),user('tail'+i,'t'.repeat(165000)),batch('tail'+i));
+    s.ctx.respond=input=>{
+      const {notes}=JSON.parse(input.messages[0].content);
+      assert.ok(notes.length<=24);assert.equal(notes.filter(n=>n.text==='combined requirements').length,1);
+      return fake(JSON.stringify({archive:notes.flatMap((n,j)=>n.kind==='fact'?[j+1]:[]),merge:[]}));
+    };
+    await s.emit('session_start');await tick();
+    const state=coverage(h,'coding');assert.equal(state.raw.length,1);assert.equal(state.batches.length,1);
+    const cp=assemble(state,b);assert.ok(cp.summary.length<30000);assert.match(cp.summary,/combined requirements/);
+    assert.equal(cp.firstKeptEntryId,'tail'+i);h.push({id:`again${i}`,type:'compaction',...cp});
+  }
+  assert.equal(s.calls.length,4);
+  await s.commands.context('status details',s.ctx);const reflectedStatus=s.notices.at(-1);
+  assert.match(reflectedStatus,/Reflector.*4 cycles/);assert.match(reflectedStatus,/16,000.*10,000/);
+  assert.match(reflectedStatus,/Reflect I\/O.*80 input.*16 output/);assert.match(reflectedStatus,/20 \/ 20 entries/);
+  assert.match(reflectedStatus,/Active notes/);assert.doesNotMatch(reflectedStatus,/old evidence/);
+  assert.ok(coverage([...h,{type:'context_edit',targetId:'evidence1'}],'coding').gap);
+  const native=coverage([...h,{id:'native',type:'compaction',summary:'Pi baseline',firstKeptEntryId:'tail2'}],'coding');
+  assert.equal(native.base,'Pi baseline');assert.equal(native.raw.length,1);assert.equal(native.batches.length,1);
+  const damaged=structuredClone(h);damaged.findLast(e=>e.customType==='eva.reflection.v1').data.notes[0].sources=['alien'];
+  assert.equal(assemble(coverage(damaged,'coding'),b),undefined);
+  // Agentic tails often have no user messages. Still ground reflection in the
+  // latest user goal on this branch, without importing that whole message.
+  const agentic=history();agentic.pop();agentic[7].message.content='last user goal '+'z'.repeat(82000);
+  agentic.push({id:'answer',type:'message',message:fake('a'.repeat(170000))},batch('answer'));
+  agentic[2].data.notes[0].kind='open';agentic[4].data.notes[0].kind='result';
+  const worker=oldSession(agentic);worker.ctx.respond=()=>fake(JSON.stringify({archive:[2,4,6,8],retire:[{note:1,by:3}]}));
+  await worker.emit('session_start');await tick();
+  const body=JSON.parse(worker.calls[0].input.messages[0].content);
+  assert.match(body.objective,/last user goal/);assert.ok(body.objective.length<4100);
+  const after=assemble(coverage(agentic,'coding'),b);assert.doesNotMatch(after.summary,/keep evidence1/);assert.match(after.summary,/keep evidence2/);
+  const small=history();small.splice(1,2);small.push(batch('recent'));const quiet=oldSession(small);await quiet.emit('session_start');await tick();assert.equal(quiet.calls.length,0);
+  for (const bad of [{archive:[1,2,4,6,8]}, {archive:[2,2,4,6,8]}, {archive:[2,4,6,8],merge:[{from:[1,99],kind:'constraint',text:'invented'}]}, {archive:[]}]) {
+    const log=[...history(),batch('recent')],failed=oldSession(log);failed.ctx.respond=()=>fake(JSON.stringify(bad));
+    await failed.emit('session_start');await tick();await failed.emit('turn_start');await tick();assert.equal(failed.calls.length,1);
+    assert.equal(log.filter(e=>e.customType==='eva.reflection.v1').length,0);assert.equal(log.filter(e=>e.kind==='eva_reflector').length,1);
+    assert.match(assemble(coverage(log,'coding'),b).summary,/old evidence/);
+  }
+  const dense=[prefs,...[1,2,3,4,5,6].flatMap(block),user('recent','t'.repeat(210000)),batch('recent')];
+  assert.equal(assemble(coverage(dense,'coding'),b),undefined,'never silently prune over-budget memory before reflection');
+  const inFlight=oldSession(dense);let unblock;inFlight.ctx.respond=()=>new Promise(resolve=>{unblock=resolve});
+  await inFlight.emit('session_start');await tick();dense.push({id:'later',type:'context_edit',targetId:'evidence1'});
+  unblock(fake(JSON.stringify({archive:[2,4,6,8,10,12]})));await tick();assert.ok(!dense.some(e=>e.customType==='eva.reflection.v1'));
+  const log=[...history(),batch('recent')],late=oldSession(log);let release;
+  late.ctx.respond=()=>new Promise(resolve=>{release=resolve;});await late.emit('session_start');await tick();
+  await late.emit('session_shutdown');release(plan());await tick();assert.equal(log.filter(e=>e.customType==='eva.reflection.v1').length,0);
+}
+console.log('PASS bounded reflection, repeated checkpoints, exact provenance, invalid results, cancellation and native reset');
 const old=oldSession([inputs[1],user('objective','Fix the Python parser and add unit tests'),user('follow','continue')]);
 await old.emit('session_start');await tick();
 assert.equal(old.calls.length,1);assert.match(old.calls[0].input.systemPrompt,/requirements/);
@@ -701,3 +776,27 @@ assert.match(runSeeded(),/fixture finished/);
 const resumed=JSON.parse(readFileSync(join(dir,'calls'),'utf8').trim().split('\n').at(-1));
 assert.ok(JSON.stringify(resumed.messages).includes(`protect ${first}`));
 console.log('PASS real Pi commits and resumes a mixed-content checkpoint with a large prior handoff');
+
+// Run the actual memory hooks on a disposable disk-backed Pi branch, then
+// reopen it. The model reply stays fake; no credentials or user sessions.
+{
+  const p=SessionManager.create(dir,join(dir,'reflection-sessions'));
+  p.appendCustomEntry(policy.settingsKey,config);
+  const ids=[];
+  for(let i=0;i<5;i++) {
+    const id=p.appendMessage(user('',`goal ${i}: `+'a'.repeat(84000)).message);ids.push(id);
+    p.appendCustomEntry('eva.observations.v1',{...batch(id).data,notes:[{kind:'fact',text:'q'.repeat(12500),sources:[id]}]});
+  }
+  p.appendMessage({...fake('retain this answer '+'t'.repeat(170000)),provider:'eva-testing',model:'sample',api:'faux',usage:summary().usage});
+  const s=fixture();s.ctx.sessionManager=p;s.ctx.getContextUsage=()=>({tokens:120000,contextWindow:272000});
+  s.pi.appendEntry=(key,data)=>p.appendCustomEntry(key,data);s.pi.appendUsage=r=>p.appendUsage(r.kind,'eva-testing','sample',summary().usage);
+  s.ctx.respond=input=>input.systemPrompt.startsWith('Reflect') ? fake(JSON.stringify({archive:[1,2,3,4]})) : observeFixture(input);
+  intelligence(s.pi);await s.emit('session_start');await tick();
+  const reloaded=SessionManager.open(p.getSessionFile()).getBranch();
+  assert.equal(reloaded.filter(e=>e.kind==='eva_reflector').length,1);
+  const state=coverage(reloaded,'coding');assert.equal(state.gap,'');assert.equal(state.folded.count,5);
+  const cp=assemble(state,policy.tuning('coding',272000));assert.equal(cp.details.through,ids.at(-1));
+  assert.ok(cp.summary.includes(ids.at(-1)));assert.ok(!cp.summary.includes(ids[0]));
+  assert.ok(reloaded.some(e=>e.id===ids[0]));assert.ok(!JSON.stringify(p.buildSessionProjection().messages).includes('q'.repeat(20)));
+}
+console.log('PASS disk-backed Pi saves a validated reflection and resumes without rewriting live context');

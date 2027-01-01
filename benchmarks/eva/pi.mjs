@@ -21,7 +21,7 @@ export async function engine() {
   try {
     symlinkSync(modules,join(dir,'node_modules'),'dir');
     const source=new URL('../../dotfiles/common/.pi/agent/extensions/eva-shared/',import.meta.url);
-    for(const name of ['memory','preventive','inference','policy','context-status']) {
+    for(const name of ['memory','reflection','preventive','inference','policy','context-status']) {
       copyFileSync(new URL(name+'.ts',source),join(dir,name+'.ts'));
     }
     const jiti=createJiti(join(dir,'bench.mjs'),{fsCache:false,tryNative:false});
