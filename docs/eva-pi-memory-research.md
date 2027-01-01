@@ -178,6 +178,8 @@ These are documentation leads, not executed or security-reviewed packages. Pin, 
 
 ## How to find the winner on our workload
 
+The [EVA Context Benchmark](../benchmarks/eva/README.md) implements a first fixed-history comparison of raw context, stock Pi, current EVA and experimental selective observation. It includes a local cost planner and separate, explicitly authorized API or subscription runs. **Not run or validated yet.** The broader protocol below is not a report of results; in particular, replay timing is not foreground wait time or end-to-end coding success.
+
 **Optional development experiments, not runtime instructions.** For a routine change to EVA, replay only a relevant small case outside the active conversation. Check the behavior and any unexpected prompt growth or tool calls. Do not load fixtures, scorecards or this protocol into normal sessions. No automatic evaluator or extra model call per request.
 
 Use the comparisons below only to settle a specific design question. Start with a baseline and the simplest plausible alternative. Offline replay can measure information loss and timing; fresh task runs are useful only when the effect on the finished result remains uncertain.

@@ -108,6 +108,7 @@ export default function (pi: ExtensionAPI): void {
     refresh();
   };
 
+  pi.events.on("eva:input", waiting => overlay?.setWaiting(waiting === true));
   pi.events.on("eva:workers", rows => {
     if (Array.isArray(rows)) overlay?.setWorkers(rows);
   });

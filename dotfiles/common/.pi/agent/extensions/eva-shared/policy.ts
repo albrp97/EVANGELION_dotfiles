@@ -47,19 +47,65 @@ export function inferMode(prompt: string, previous: Mode): Mode {
   return previous;
 }
 
-export const noDelegation = (text: string) => /\b(?:no|without|avoid|don['’]t (?:use|spawn)|do not (?:use|spawn)) (?:any )?(?:sub-?agents?|workers?|delegation|parallelism)|\b(?:work|continue) (?:solo|alone)\b/i.test(text);
-export function explicitDelegation(text: string): boolean {
-  if (noDelegation(text)) return false;
-  // Require a direct instruction, not a quoted example or a question about agents.
-  const request = text.trim().replace(/^(?:please |(?:can|could|would) you (?:please )?)/i, "");
-  return /^(?:(?:use|run|launch|spawn|dispatch|start|create|send|work with) (?:[\w-]+ ){0,3}(?:sub-?agents?|workers?|parallel agents?)\b|delegate (?:this|the|to)\b|parallelize (?:this|the)\b|(?:research|investigate|work|run|do|execute) [^\n.]{0,80}\bin parallel\b)/i.test(request);
+// Only infer a missing policy from recent user intent in the retained branch.
+// A saved policy (including explicit Standard) takes precedence on resume.
+export function legacyMode(entries: SessionEntry[]): Mode {
+  const cut = entries.findLast(e => e.type === "compaction");
+  const start = cut?.type === "compaction" ? entries.findIndex(e => e.id === cut.firstKeptEntryId) : 0;
+  if (start < 0 || entries.some(e => e.type === "context_edit")) return "standard";
+  const prompts: string[] = [];
+  for (let i = entries.length - 1; i >= start && prompts.length < 5; i--) {
+    const e = entries[i];
+    if (e.type !== "message" || e.message.role !== "user") continue;
+    const content = e.message.content;
+    prompts.push(typeof content === "string" ? content : content.map(p => p.type === "text" ? p.text : "").join(" "));
+  }
+  return prompts.reverse().reduce<Mode>((mode, prompt) => inferMode(prompt, mode), "standard");
 }
+
+export const noDelegation = (text: string) =>
+  /\b(?:no(?: more)?|without|avoid|stop using|(?:don['’]?t|do not|never) (?:use|spawn|launch|run)) (?:any )?(?:sub-?agents?|workers?|delegation|parallelism)\b/i.test(text) ||
+  /\b(?:stop delegating|(?:don['’]?t|do not|never) delegate|(?:work|continue) (?:solo|alone))\b/i.test(text) ||
+  /\bsub-?agents?\b.*\b(?:don['’]?t|do not) use them\b/is.test(text);
+
+const askFirst = /\b(?:ask (?:me )?(?:first|before (?:delegating|using sub-?agents))|only (?:after|if|when) I (?:approve|confirm)|with my (?:approval|permission))\b/i;
+export function delegationSetting(text: string, current: Settings["delegation"], intent: ReturnType<typeof delegationIntent>): Settings["delegation"] {
+  if (current === "off") return current;
+  if (noDelegation(text) && /\b(?:from now on|anymore|never|no more sub-?agents)\b/i.test(text)) return "off";
+  if (/^(?:please )?stop (?:using sub-?agents|delegating)\b/i.test(text.trim()) ||
+    (/\b(?:delegat\w*|sub-?agents?)\b/i.test(text) && askFirst.test(text))) return "auto";
+  return intent === "session" ? "on" : current;
+}
+
+// Only live user instructions carry authority. Do not recover grants from summaries,
+// pasted examples, tool output or historical conversations on upgrade.
+export function delegationIntent(text: string): "none" | "request" | "session" {
+  if (noDelegation(text) || askFirst.test(text)) return "none";
+  const direct = text.replace(/```[\s\S]*?(?:```|$)/g, " ")
+    .replace(/`[^`\n]*`|^\s*>.*$|"[^"]*"|“[^”]*”|(?:^|\s)'[^']*'/gm, " ");
+  if (/\b(?:translate|example|instructions say|quoted?|rewrite)\b[^\n]*:\s*\n/i.test(direct)) return "none";
+  for (const part of direct.split(/(?<=[.!?;])\s+|\n+/)) {
+    if (/^(?:what|when|where|why|how|should|if|example|imagine|suppose|translate|explain|quote)\b/i.test(part.trim())) continue;
+    const task = part.trim().replace(/^(?:please )?(?:compare|research|investigate|implement|build)\b[^?\n]*?\s+(?=(?:please )?use sub-?agents? (?:if needed|anytime|whenever)\b)/i, "");
+    for (const clause of task.split(/,\s+|\s+and\s+/i)) {
+      const request = clause.trim().replace(/^(?:also |please )?(?:remember (?:that )?)?(?:(?:can|could|would) you (?:please )?|you (?:can|may|should) |feel free to |i want you to )?/i, "");
+      if (/\bworker (?:threads?|pools?|processes?)\b/i.test(clause)) continue;
+      if (clause.includes("?") && (!/^(?:can|could|would) you /i.test(clause.trim()) || /\bor\b/i.test(clause))) continue;
+      if (/^(?:(?:use|run|launch|spawn|dispatch|start|create|send|work with) (?:[\w-]+ ){0,3}(?:sub-?agents?|workers?|parallel agents?)\b|delegate (?:this|the|to)\b)/i.test(request)) {
+        return /\b(?:just this|this time|only (?:for )?this|for this (?:request|task|turn) only|once)\b/i.test(text) ? "request" : "session";
+      }
+      if (/^(?:parallelize (?:this|the)\b|(?:research|investigate|work|run|do|execute) [^\n.]{0,80}\bin parallel\b)/i.test(request)) return "request";
+    }
+  }
+  return "none";
+}
+export const explicitDelegation = (text: string) => delegationIntent(text) !== "none";
 
 export function route(role: Role, ctx: ExtensionContext, settings: Settings): Route {
   const custom = settings.routes[role];
   if (custom) return custom;
   if (role === "researcher") return { model: "openai-codex/gpt-6.1-terra", effort: "medium" };
-  if (["scout", "analyst", "observer"].includes(role)) return { model: "openai-codex/gpt-6.2-sol", effort: "medium" };
+  if (settings.mode === "research" || ["scout", "analyst", "observer"].includes(role)) return { model: "openai-codex/gpt-6.2-sol", effort: "medium" };
   return { model: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "unavailable",
     effort: ctx.thinkingLevel === "high" || ctx.thinkingLevel === "xhigh" || ctx.thinkingLevel === "max" ? ctx.thinkingLevel : "medium" };
 }

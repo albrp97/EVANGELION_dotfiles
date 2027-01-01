@@ -3,7 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { calculateCost, type Usage } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { chromeText, createChromeSession } from "./eva-shared/chrome-session.js";
 import { requestTool } from "./eva-shared/request-tool.js";
@@ -27,10 +28,28 @@ const searchPageParameters = Type.Object({
   }),
 });
 
-type WebDetails = { activity: string[] };
+type WebDetails = { activity: string[]; tokens?: number | null };
+
+// Codex input includes cached reads; reasoning is a subset of output. Pi stores
+// uncached input separately. Never manufacture a zero-token record for old CLIs.
+export function webUsage(pi: ExtensionAPI, ctx: ExtensionContext, spec: Route, workerId?: string) {
+  const provider = "openai-codex", model = spec.model.replace(/^openai-codex\//, "");
+  const catalog = ctx.modelRegistry.find(provider, model);
+  return (counts: NonNullable<CodexEvent["usage"]>) => {
+    const { input_tokens: input, output_tokens: output, cached_input_tokens: cached = 0, reasoning_output_tokens: reasoning } = counts;
+    if (![input, output, cached].every(n => Number.isSafeInteger(n) && n >= 0) || cached > input) return;
+    const usage: Usage = { input: input - cached, cacheRead: cached, cacheWrite: 0, output, totalTokens: input + output,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+    if (reasoning !== undefined && Number.isSafeInteger(reasoning) && reasoning >= 0 && reasoning <= output) usage.reasoning = reasoning;
+    if (catalog?.cost) calculateCost(catalog, usage);
+    pi.appendUsage({ kind: workerId ? "eva_worker" : "eva_web", provider, model, usage, note: workerId ? `researcher:${workerId}` : "codex_web" });
+    return usage.totalTokens;
+  };
+}
 
 type CodexEvent = {
   type: string;
+  usage?: { input_tokens: number; output_tokens: number; cached_input_tokens?: number; reasoning_output_tokens?: number };
   item?: {
     type: string;
     text?: string;
@@ -52,7 +71,8 @@ function webActivity(item: NonNullable<CodexEvent["item"]>): string {
   }
 }
 
-export async function runCodexWeb(question: string, signal: AbortSignal | undefined, onActivity: (line: string) => void, spec: Route) {
+export async function runCodexWeb(question: string, signal: AbortSignal | undefined, onActivity: (line: string) => void, spec: Route,
+  recordUsage: (counts: NonNullable<CodexEvent["usage"]>) => void) {
   const model = spec.model.replace(/^openai-codex\//, "");
   if (!/^[\w][\w.-]*$/.test(model)) throw new Error("Web research requires a Codex CLI model.");
   const cwd = await mkdtemp(join(tmpdir(), "eva-codex-web-"));
@@ -91,7 +111,12 @@ export async function runCodexWeb(question: string, signal: AbortSignal | undefi
         } catch {
           return;
         }
-        if (event.type === "turn.completed") completed = true;
+        if (event.type === "turn.completed") {
+          completed = true;
+          if (event.usage && !signal?.aborted) {
+            try { recordUsage(event.usage); } catch { /* An unavailable ledger must not crash the stream. */ }
+          }
+        }
         if (event.type !== "item.completed" || !event.item) return;
         if (event.item.type === "web_search") {
           searched = true;
@@ -160,11 +185,17 @@ export default function (pi: ExtensionAPI) {
       const settings = restore(ctx.sessionManager.getBranch());
       if (settings.delegation === "off") throw new Error("Codex web research requires delegation.");
       const activity: string[] = [];
+      const spec = route("researcher", ctx, settings);
+      const record = webUsage(pi, ctx, spec);
+      let tokens: number | null = null;
       const answer = await runCodexWeb(question.trim(), signal ? AbortSignal.any([signal, web.signal]) : web.signal, (line) => {
         activity.push(line);
         onUpdate?.({ content: [], details: { activity: [...activity] } });
-      }, route("researcher", ctx, settings));
-      return { content: [{ type: "text", text: answer }], details: { activity } };
+      }, spec, counts => {
+        const total = record(counts);
+        if (total !== undefined) tokens = (tokens ?? 0) + total;
+      });
+      return { content: [{ type: "text", text: answer }], details: { activity, tokens } };
     },
   });
 

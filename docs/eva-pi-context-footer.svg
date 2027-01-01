@@ -8,7 +8,9 @@
     <g id="footer">
       <rect x="134" y="-27" width="388" height="42" rx="7" fill="url(#terminal)"/>
       <text x="151">·</text>
-      <text x="222">· <tspan fill="#A3D977">80% / 272k</tspan> · <tspan fill="#A3D977">91%</tspan> ·</text>
+    </g>
+    <g id="usage">
+      <text>· <tspan fill="#A3D977">80% / 272k</tspan> · <tspan fill="#A3D977">91%</tspan> ·</text>
     </g>
   </defs>
   <rect width="534" height="158" rx="10" fill="#19162B"/>
@@ -17,10 +19,11 @@
       <text x="19" y="35">Standard</text><text x="19" y="83">Coding</text><text x="19" y="131">Research</text>
     </g>
     <use href="#footer" y="37"/><use href="#footer" y="85"/><use href="#footer" y="133"/>
+    <use href="#usage" x="202" y="37"/><use href="#usage" x="234" y="85"/><use href="#usage" x="234" y="133"/>
     <!-- Outline equivalents keep the selected shapes visible without a Nerd Font. -->
-    <circle cx="183" cy="30" r="7" fill="none" stroke="#C4A7E7" stroke-width="2"/>
-    <path d="M174 70l8 8-8 8m10 0h10" fill="none" stroke="#C4A7E7" stroke-width="2.6"/>
-    <path d="M183 116Q184 125 193 126Q184 127 183 136Q182 127 173 126Q182 125 183 116Z" fill="#C4A7E7"/>
-    <g fill="#F6C177" font-size="18"><text x="201" y="84">↻</text><text x="201" y="132">≡</text></g>
+    <circle cx="183" cy="30" r="7" fill="none" stroke="#A3D977" stroke-width="2"/>
+    <path d="M174 70l8 8-8 8m10 0h10" fill="none" stroke="#A3D977" stroke-width="2.6"/>
+    <path d="M183 116Q184 125 193 126Q184 127 183 136Q182 127 173 126Q182 125 183 116Z" fill="#A3D977"/>
+    <g fill="#A3D977" font-size="18"><text x="212" y="84">↻</text><text x="212" y="132">≡</text></g>
   </g>
 </svg>

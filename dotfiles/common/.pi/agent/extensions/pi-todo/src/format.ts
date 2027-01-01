@@ -1,5 +1,5 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth } from "@earendil-works/pi-tui";
+import { truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { TodoItem, TodoStatus } from "./types.js";
 import { MAX_OVERLAY_LINES, MAX_RESULT_LINES } from "./types.js";
 import { countCompletedTodos, hasOpenTodos, isOpenTodo } from "./validate.js";
@@ -130,6 +130,13 @@ export interface RenderOverlayOptions {
 const FIRST_PREFIX = "└ ";
 const NEXT_PREFIX = "  ";
 
+// Keep word boundaries and wide characters intact. Ellipsize only the last available row.
+export function wrapPanelText(text: string, width: number, rows: number): string[] {
+  const lines = wrapTextWithAnsi(text, width);
+  if (lines.length <= rows) return lines;
+  return [...lines.slice(0, rows - 1), truncateToWidth(lines.slice(rows - 1).join(" "), width, "…")];
+}
+
 /**
  * Themed corner panel. Empty when no work remains open.
  */
@@ -151,13 +158,21 @@ export function renderOverlayLines(
   const layout = selectOverlayLayout(todos.filter(isOpenTodo), Math.max(3, maxLines));
   const lines: string[] = [heading];
 
-  for (let i = 0; i < layout.visible.length; i++) {
-    const prefix = i === 0 ? FIRST_PREFIX : NEXT_PREFIX;
-    lines.push(truncate(prefix + formatThemedTodoLine(layout.visible[i], theme)));
+  const shown = layout.pinnedActive ? [...layout.visible, layout.pinnedActive] : layout.visible;
+  // Reserve a row per item before spending spare rows on detail, active task first.
+  let spare = Math.max(0, maxLines - 1 - shown.length - Number(layout.hiddenCount > 0));
+  const blocks = new Map<TodoItem, string[]>();
+  for (const todo of [...shown].sort((a, b) => Number(b.status === "in_progress") - Number(a.status === "in_progress"))) {
+    const parts = wrapPanelText(todo.content, Math.max(1, width - 6), Math.min(3, 1 + spare));
+    blocks.set(todo, parts);
+    spare -= parts.length - 1;
   }
-  if (layout.pinnedActive) {
-    lines.push(truncate(NEXT_PREFIX + formatThemedTodoLine(layout.pinnedActive, theme)));
-  }
+  shown.forEach((todo, i) => {
+    const [first, ...rest] = blocks.get(todo)!;
+    const color = todo.status === "in_progress" ? activeTodoColor(theme) : "muted";
+    lines.push(truncate((i === 0 ? FIRST_PREFIX : NEXT_PREFIX) + formatThemedTodoLine({ ...todo, content: first }, theme)));
+    for (const line of rest) lines.push(theme.fg(color, `      ${line}`));
+  });
   if (layout.hiddenCount > 0) {
     lines.push(truncate(NEXT_PREFIX + theme.fg("dim", `+${layout.hiddenCount} more`)));
   }

@@ -103,26 +103,90 @@ See the [development log](../eva-pi-development.md) for verified behavior, bound
 
 Use `/context` to select **Auto** (default), **○ Standard**, ** Coding** or
 **✦ Research** for this conversation. Auto uses local intent rules, not a second
-model. Short follow-ups retain the previous mode. `/context status` shows the
-reason, last skills/tools, coverage and thresholds. `/context standard` keeps
+model. Short follow-ups retain the previous mode. `/context standard` keeps
 native Pi compaction and stops background observation. It does not erase history.
 `/review [target]` in Coding or Auto runs a read-only review of the target or the
 current staged and unstaged changes. A normal implementation request can use the
 same review guidance for a particular risk without a separate reviewer.
 
-Coding and Research can send eligible batches to a background model after the
-engagement threshold. Use Standard for sensitive work. The footer shows `↻`
-while observing, `≡` for an EVA checkpoint, and `…` for native compaction.
-`/compact <instructions>` always uses Pi's own summarizer. Session-local notes
-stay in Pi's JSONL, not in generated project files.
+Coding and Research automatically catch up on eligible messages in the current
+branch once over the engagement threshold (60K on Astra 272K). This includes
+messages retained from Standard or before EVA was installed. On resume without
+a saved mode or project preference, Auto looks at recent user requests. A prior
+traditional summary is carried forward, not sent to the Observer. The Observer
+receives visible text, tool calls/results (including browser and desktop) and
+labelled images. It fills old omissions without resending covered entries. Standard
+disables observation, not traditional summarization. Neither path filters credentials.
 
-`/subagents auto` offers a plan for AI-proposed work; direct parallel requests
-already authorize dispatch. `/subagents on` skips proposals. `/subagents off`
-cancels active delegation and disables model-backed web lookup, not memory.
+### Reading `/context status`
+
+This is a local snapshot, not a live meter or another model call. Run it again
+to refresh. `/context status details` adds retention settings, the last event,
+skills and tools.
+
+- **Context** is the active conversation’s token usage. **Coverage** counts
+  eligible entries observed, not tokens. A checkpoint requires a contiguous
+  observed prefix and an intact recent tail.
+- **Next batch** estimates pending tokens toward the next observation. When an
+  EVA checkpoint is available, **Checkpoint** instead shows its estimated size
+  against the combined budget: the earlier summary plus a separate allowance
+  for new observations (20K Coding, 25K Research on Astra 272K).
+- **Saved notes** estimates all current note lines with citations at four
+  characters per token. The reduction compares character counts with covered
+  source text, not actual context savings. **Observer I/O** is separate: input
+  (including cache) and output (including reasoning and formatting) reported for
+  recorded batches since the last traditional compaction. Older records without
+  the split show their combined count. Neither figure is added to active context.
+
+### Background compaction
+
+In Codex chats, **GPT-6.2 Sol Medium** can prepare a traditional summary while
+you keep working. This is separate from task delegation and does not change your
+chat model. With Astra's 272K window and default Pi settings:
+
+| Mode | Background preparation | When context changes |
+|---|---|---|
+| Standard | From ~217K, without running the Observer | At Pi's normal threshold (~256K) or `/compact` |
+| Coding | From 180K only if an EVA checkpoint is at risk | At a safe request boundary from 200K, or `/compact` |
+| Research | From 190K only if an EVA checkpoint is at risk | At a safe request boundary from 210K, or `/compact` |
+
+`/context status` shows whether a preventive summary is preparing or prepared.
+The footer shows `↻` for observation, `…` for traditional summarization and `≡`
+for checkpoint assembly. A valid EVA checkpoint always wins. Otherwise plain
+`/compact` or automatic compaction can reuse a prepared summary. Later messages
+stay verbatim. Preparation alone does not shorten the conversation.
+
+A fresh `/compact <instructions>`, overflow, or reaching the limit without a
+safe summary can still pause the chat. If foreground Sol is unavailable or fails,
+EVA warns and falls back to Pi's default. Other providers keep their own routing.
+Prepared summaries are temporary; `/reload` discards them. Applied checkpoints
+and session-local observations remain in Pi's JSONL.
+
+### Delegation and terminal controls
+
+`/subagents auto` asks before launching an AI-proposed plan. Accepting one plan
+is not blanket permission. A direct “use subagents” or “you can use subagents”
+in a new message switches this conversation to `/subagents on`, including after
+resume. Say “use subagents for this request only” for a one-off, or “work solo
+this time” to skip a turn. `/subagents auto` clears standing permission.
+`/subagents off` cancels active delegation and disables model-backed web lookup,
+not memory; change it explicitly to re-enable. Existing conversations are not
+opted in retroactively. Use `/subagents on` once to opt one in.
+
+In Research, the parent can run calculations while Terra checks public sources.
+The parent collects findings before finishing and owns edits. For comparisons,
+start with one researcher per option; use shared specialists only for genuinely
+cross-cutting evidence. Other Research workers default to Sol Medium.
 Use `/subagents models` to choose role defaults or `/subagents status` to see
-routes and activity. Workers share the todo corner panel. Expand tool output
-for details. The parent applies edits; local workers cannot run a shell or
-spawn agents. Cancel a choice with Esc, or pick **Other…** to type an answer.
+routes and activity. The corner panel gives todos and workers separate headings,
+wraps long tasks and shows live worker activity. It uses 42% of the terminal width
+(minimum 36 columns) and up to 40% of its height, capped at 18 rows. On smaller
+screens, active tasks and running or blocked workers take priority. Expand tool
+output for details. The parent applies edits; local workers cannot run a shell or
+spawn agents. Each proposed assignment has a heading and a separate brief.
+Use **←/→** or **Page Up/Down** to read a long prompt, **↑/↓** to choose, and
+**Enter** to submit. **Esc** cancels; **Other…** lets you type an answer. The
+corner panel hides while a question is open.
 
 The working indicator displays elapsed time and the key to interrupt the run.
 While Pi is working, press **Tab** to queue the draft as a follow-up. Tab
@@ -162,7 +226,8 @@ To leave them running instead, press **Ctrl+B**, then **d**; run `pi` in Fish to
 The workspace uses a private tmux server with its status bar hidden. In Fish,
 `command pi` bypasses the workspace if you want inline image previews on
 terminals where tmux doesn't support them. Pi sends a desktop notification for
-every successful final answer, even while the conversation is focused. The title
+each model question or delegation approval and for every successful final answer,
+even while the conversation is focused. Editing a plan doesn't repeat the alert. The title
 uses the session name or, for unnamed conversations, a short excerpt of the
 first message. Use **r** in the sidebar to choose a different name. Run
 `/sessions notify-test` to test the desktop notice. Notifications never replace

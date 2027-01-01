@@ -10,7 +10,7 @@ import {
   type Component, type TUI, type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
 import {
-  focusSessionTerminal, isConversationVisible, launchSessionTerminal, notifySessionFinished, sessionTerminal,
+  focusSessionTerminal, isConversationVisible, launchSessionTerminal, notifySession, sessionTerminal,
   type SessionTerminal,
 } from "./eva-shared/session-terminal.js";
 import { workspaceControl, type WorkspaceAction } from "./eva-shared/workspace-control.js";
@@ -218,6 +218,14 @@ export default function sessionSidebar(pi: ExtensionAPI): void {
       return { consume: true };
     });
   });
+  function alert(context: ExtensionContext, kind: "input" | "answer") {
+    void notifySession(notificationTitle(context), kind).catch((error) => {
+      context.ui.notify(error instanceof Error ? error.message : String(error), "warning");
+    });
+  }
+  pi.events.on("eva:input", waiting => {
+    if (waiting && ctx) alert(ctx, "input");
+  });
   pi.on("agent_start", () => {
     running = true;
     completed = false;
@@ -241,9 +249,7 @@ export default function sessionSidebar(pi: ExtensionAPI): void {
     if (terminal) {
       void isConversationVisible(terminal).then((visible) => markUnread(id, !visible)).catch(() => {});
     }
-    void notifySessionFinished(notificationTitle(context)).catch((error) => {
-      context.ui.notify(error instanceof Error ? error.message : String(error), "warning");
-    });
+    alert(context, "answer");
   });
   pi.on("session_shutdown", () => {
     activeClose?.();
@@ -276,7 +282,7 @@ export default function sessionSidebar(pi: ExtensionAPI): void {
       }
       if (args === "notify-test") {
         try {
-          await notifySessionFinished(notificationTitle(command), true);
+          await notifySession(notificationTitle(command), "test");
           command.ui.notify("Sent a test desktop notification", "info");
         } catch (error) {
           command.ui.notify(error instanceof Error ? error.message : String(error), "warning");

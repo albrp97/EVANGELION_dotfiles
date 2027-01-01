@@ -46,9 +46,9 @@ export async function isConversationVisible(source: SessionTerminal): Promise<bo
   return Number(attached) > 0 && window === "1" && pane === "1";
 }
 
-export async function notifySessionFinished(sessionName: string, test = false): Promise<void> {
+export async function notifySession(sessionName: string, kind: "input" | "answer" | "test"): Promise<void> {
   const title = `Pi — ${sessionName}`;
-  const body = test ? "Desktop notification test." : "Your answer is ready.";
+  const body = { input: "Your input is needed.", answer: "Your answer is ready.", test: "Desktop notification test." }[kind];
 
   try {
     if (process.platform === "darwin") {

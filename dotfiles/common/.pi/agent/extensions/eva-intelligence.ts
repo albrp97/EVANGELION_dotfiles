@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getCurrentSystemMessage } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { explicitDelegation, icons, inferMode, initial, isChoice, modes, noDelegation, projectMode, restore, settingsKey, type Mode } from "./eva-shared/policy.js";
+import { delegationIntent, delegationSetting, icons, inferMode, initial, isChoice, legacyMode, modes, noDelegation, projectMode, restore, settingsKey, type Mode } from "./eva-shared/policy.js";
 import { createMemory } from "./eva-shared/memory.js";
 import { createWorkers } from "./eva-shared/workers.js";
 import { registerDecision } from "./eva-shared/decision.js";
@@ -32,7 +32,9 @@ export default function intelligence(pi: ExtensionAPI) {
   function paint(ctx: ExtensionContext) {
     if (!ctx.hasUI) return;
     const theme = ctx.ui.theme;
-    ctx.ui.setStatus("eva-context", theme.fg("accent", icons[settings.mode]) + theme.fg("warning", memory.activity() || " "));
+    // Leave room for the Nerd Font terminal's overhang plus a visible gap.
+    const activity = memory.activity();
+    ctx.ui.setStatus("eva-context", theme.fg("success", icons[settings.mode] + (activity ? `  ${activity}` : "")));
   }
   function sync(ctx: ExtensionContext) {
     const branch = ctx.sessionManager.getBranch();
@@ -45,18 +47,19 @@ export default function intelligence(pi: ExtensionAPI) {
       ["bash", "read", "write", "edit", "codex_web", "todo_read", "todo_update", "todo_write"].includes(t)) : [];
     if (suppressed.length) pi.setActiveTools([...new Set([...pi.getActiveTools().filter(t => !t.startsWith("eva_")), ...suppressed])]);
     project = projectMode(ctx);
+    if (!recorded && !project) settings.mode = legacyMode(branch);
     if (settings.choice === "auto" && project && project !== settings.mode) { settings.mode = project; recorded = false; }
     reason = settings.choice !== "auto" ? "session override" : project ? "trusted project" : "session default or last objective";
     review = noWorkers = false;
     pendingReview = pendingMode = undefined;
     loaded = []; active = []; previousTools = [];
-    workers.reset(); memory.reset(); paint(ctx);
+    workers.reset(); memory.reset(); paint(ctx); memory.start(ctx);
   }
   function change(choice: typeof settings.choice, ctx: ExtensionContext) {
     settings.choice = choice;
     settings.mode = choice === "auto" ? project ?? "standard" : choice;
     reason = choice === "auto" ? project ? "trusted project" : "awaiting objective" : "session override";
-    memory.reset(); persist(); paint(ctx);
+    memory.reset(); persist(); paint(ctx); memory.start(ctx);
   }
   pi.on("session_start", (_, ctx) => sync(ctx));
   pi.on("session_tree", (_, ctx) => sync(ctx));
@@ -65,13 +68,12 @@ export default function intelligence(pi: ExtensionAPI) {
     if (ctx.hasUI) ctx.ui.setStatus("eva-context", undefined);
   });
   pi.registerCommand("context", {
-    description: "Context mode: auto, standard, coding, research or status",
+    description: "Context mode: auto, standard, coding, research or status [details]",
     async handler(args, ctx) {
       let choice = args.trim().toLowerCase();
-      if (choice === "status") {
-        ctx.ui.notify([`${settings.choice} → ${settings.mode} · ${reason}${pendingMode ? ` · queued: ${pendingMode}` : ""}`,
-          memory.status(ctx), `Delegation: ${settings.delegation}`, `Last request skills: ${loaded.join(", ") || "none"}`,
-          `Last tools: ${active.join(", ") || "none"}`].join("\n"), "info");
+      if (choice === "status" || choice === "status details") {
+        const details = choice === "status details" ? { skills: loaded, tools: active } : undefined;
+        ctx.ui.notify(memory.status(ctx, { reason, pending: pendingMode, details }), "info");
         return;
       }
       if (!choice) {
@@ -80,7 +82,7 @@ export default function intelligence(pi: ExtensionAPI) {
         if (!answer) return;
         choice = modes[labels.indexOf(answer)];
       }
-      if (!isChoice(choice)) return ctx.ui.notify("Use /context auto | standard | coding | research | status", "warning");
+      if (!isChoice(choice)) return ctx.ui.notify("Use /context auto | standard | coding | research | status [details]", "warning");
       if (!ctx.isIdle()) {
         pendingMode = choice;
         return ctx.ui.notify(`Context ${choice} queued until this request finishes`, "info");
@@ -127,11 +129,13 @@ export default function intelligence(pi: ExtensionAPI) {
       settings.mode = review ? "coding" : project ?? inferMode(prompt, previous);
       reason = review ? "review request" : project ? "trusted project" : "task intent or continuation";
     }
-    if (previous !== settings.mode || (!recorded && settings.mode !== "standard")) {
-      memory.reset(); persist();
-    }
+    if (previous !== settings.mode) memory.reset();
     const mode = settings.mode;
-    const wantWorkers = explicitDelegation(prompt);
+    const before = settings.delegation;
+    const intent = review ? "none" : delegationIntent(prompt);
+    const wantWorkers = intent !== "none";
+    if (!review) settings.delegation = delegationSetting(prompt, before, intent);
+    if (before !== settings.delegation || previous !== mode || (!recorded && mode !== "standard")) persist();
     noWorkers = settings.delegation === "off" || noDelegation(prompt);
     workers.begin(wantWorkers, noWorkers);
     const options = event.systemPromptOptions;
@@ -165,7 +169,7 @@ export default function intelligence(pi: ExtensionAPI) {
     const registered = new Set(pi.getAllTools().map(t => t.name));
     const base = [...new Set([...options.selectedTools, ...pi.getActiveTools().filter(t => ["desktop", "browser", "search_page"].includes(t))])];
     const allowWeb = !noWorkers && (mode !== "standard" || /https?:|\b(web|online|look up|search|sources|browse)\b/i.test(prompt));
-    const canDelegate = !review && !noWorkers && (coding || mode === "research" || wantWorkers);
+    const canDelegate = !review && !noWorkers && (coding || mode === "research" || wantWorkers || settings.delegation === "on");
     const tools = new Set(base.filter(t => (!review || reviewTools.has(t)) && (t !== "codex_web" || allowWeb) && !t.startsWith("eva_")));
     const enable = (name: string) => { if (registered.has(name) && base.length) tools.add(name); };
     if (review) for (const t of ["grep", "find", "ls", "eva_diff"]) enable(t);
@@ -173,8 +177,11 @@ export default function intelligence(pi: ExtensionAPI) {
     if (mode !== "standard") enable("eva_recall");
     if (canDelegate) {
       enable("eva_workers");
-      if (wantWorkers) include("orchestrate");
-      else {
+      if (wantWorkers || settings.delegation === "on") {
+        rules.push(wantWorkers ? "The user requested delegation. Use workers for independent work now; do not ask again." :
+          "The user has authorized delegation in this conversation. Use workers for substantial independent work without asking again, not for simple follow-ups.");
+        include("orchestrate");
+      } else {
         const skill = skills.find(s => s.name === "eva-orchestrate");
         if (skill) rules.push(`For useful independent, context-heavy tasks only, read ${skill.filePath} before delegation. Otherwise work directly.`);
       }
