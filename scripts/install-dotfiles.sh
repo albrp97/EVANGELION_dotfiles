@@ -169,9 +169,6 @@ settings.update(
     showHardwareCursor=True,
     hideThinkingBlock=True,
 )
-settings.setdefault("defaultProvider", "openai-codex")
-settings.setdefault("defaultModel", "gpt-6.2-sol")
-settings.setdefault("defaultThinkingLevel", "low")
 settings.setdefault("fullscreenWheelScrollLines", "auto")
 # Fullscreen Pi handles link clicks even before tmux has an attached client.
 settings.setdefault("terminal", {}).setdefault("hyperlinks", True)
@@ -186,9 +183,6 @@ PY
     install_file "$merged_settings" "$settings_path"
   fi
   rm -f "$merged_settings"
-  if [[ "$platform" == "macos" ]]; then
-    "$ROOT_DIR/scripts/install-pi-notifier.sh"
-  fi
 }
 
 install_codex_shell_integration() {

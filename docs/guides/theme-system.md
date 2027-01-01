@@ -96,103 +96,8 @@ The `write` tool uses the same disclosure and shows added and removed lines
 when the previous file contents are available.
 File reads, searches, directory listings, and todo updates show one-line
 summaries. Open **Show details** to inspect the returned content.
-Folding a result changes its display, not what the model remembers. The
-[EVA assistant design](../eva-pi-memory.md) describes the intent behind the
-[worker panel and question picker](../eva-pi-memory.md#worker-ui-and-user-decisions).
-See the [development log](../eva-pi-development.md) for verified behavior, boundaries and rollback.
 
-Use `/context` to select **Auto** (default), **○ Standard**, ** Coding** or
-**✦ Research** for this conversation. Auto uses local intent rules, not a second
-model. Short follow-ups retain the previous mode. `/context standard` keeps
-native Pi compaction and stops background observation. It does not erase history.
-`/review [target]` in Coding or Auto runs a read-only review of the target or the
-current staged and unstaged changes. A normal implementation request can use the
-same review guidance for a particular risk without a separate reviewer.
-
-Coding and Research automatically catch up on eligible messages in the current
-branch once over the engagement threshold (60K on Astra 272K). This includes
-messages retained from Standard or before EVA was installed. On resume without
-a saved mode or project preference, Auto looks at recent user requests. A prior
-traditional summary is carried forward, not sent to the Observer. The Observer
-receives visible text, tool calls/results (including browser and desktop) and
-labelled images. It fills old omissions without resending covered entries. Standard
-disables observation, not traditional summarization. Neither path filters credentials.
-
-### Reading `/context status`
-
-This is a local snapshot, not a live meter or another model call. Run it again
-to refresh. `/context status details` adds retention settings, the last event,
-skills and tools.
-
-- **Context** is the active conversation’s token usage. **Coverage** counts
-  eligible entries observed, not tokens. A checkpoint requires a contiguous
-  observed prefix and an intact recent tail.
-- **Next batch** estimates pending tokens toward the next observation. When an
-  EVA checkpoint is available, **Checkpoint** instead shows its estimated size
-  against the combined budget: the earlier summary plus a separate allowance
-  for new observations (20K Coding, 25K Research on Astra 272K).
-- **Saved notes** (**Active notes** after reflection) estimates current note lines with citations at four
-  characters per token. The reduction compares character counts with covered
-  source text, not actual context savings. **Observer I/O** is separate: input
-  (including cache) and output (including reasoning and formatting) reported for
-  recorded batches since the last traditional compaction. Older records without
-  the split show their combined count. Neither figure is added to active context.
-- **Reflector** shows successful cycles since the last traditional cut and the
-  estimated notes eligible outside the recent tail. It uses the Observer route
-  only under pressure. **Reflect I/O** reports its usage separately. On Astra,
-  reflection starts at ~16K Coding or ~20K Research and targets ~10K or ~12.5K
-  respectively (three characters per token for checkpoint budgeting). The
-  original evidence stays available via `eva_recall`; Standard does neither job.
-
-### Background compaction
-
-In Codex chats, **GPT-6.2 Sol Medium** can prepare a traditional summary while
-you keep working. This is separate from task delegation and does not change your
-chat model. With Astra's 272K window and default Pi settings:
-
-| Mode | Background preparation | When context changes |
-|---|---|---|
-| Standard | From ~217K, without running the Observer | At Pi's normal threshold (~256K) or `/compact` |
-| Coding | From 180K only if an EVA checkpoint is at risk | At a safe request boundary from 200K, or `/compact` |
-| Research | From 190K only if an EVA checkpoint is at risk | At a safe request boundary from 210K, or `/compact` |
-
-`/context status` shows whether a preventive summary is preparing or prepared.
-The footer shows `↻` for observation, `◇` for reflection, `…` for traditional summarization and `≡`
-for checkpoint assembly. A valid EVA checkpoint always wins. Otherwise plain
-`/compact` or automatic compaction can reuse a prepared summary. Later messages
-stay verbatim. Preparation alone does not shorten the conversation.
-
-A fresh `/compact <instructions>`, overflow, or reaching the limit without a
-safe summary can still pause the chat. If foreground Sol is unavailable or fails,
-EVA warns and falls back to Pi's default. Other providers keep their own routing.
-Prepared summaries are temporary; `/reload` discards them. Applied checkpoints
-and session-local observations remain in Pi's JSONL.
-
-### Delegation and terminal controls
-
-`/subagents auto` asks before launching an AI-proposed plan. Accepting one plan
-is not blanket permission. A direct “use subagents” or “you can use subagents”
-in a new message switches this conversation to `/subagents on`, including after
-resume. Say “use subagents for this request only” for a one-off, or “work solo
-this time” to skip a turn. `/subagents auto` clears standing permission.
-`/subagents off` cancels active delegation and disables model-backed web lookup,
-not memory; change it explicitly to re-enable. Existing conversations are not
-opted in retroactively. Use `/subagents on` once to opt one in.
-
-In Research, the parent can run calculations while Terra checks public sources.
-The parent collects findings before finishing and owns edits. For comparisons,
-start with one researcher per option; use shared specialists only for genuinely
-cross-cutting evidence. Other Research workers default to Sol Medium.
-Use `/subagents models` to choose role defaults or `/subagents status` to see
-routes and activity. The corner panel gives todos and workers separate headings,
-wraps long tasks and shows live worker activity. It uses 42% of the terminal width
-(minimum 36 columns) and up to 40% of its height, capped at 18 rows. On smaller
-screens, active tasks and running or blocked workers take priority. Expand tool
-output for details. The parent applies edits; local workers cannot run a shell or
-spawn agents. Each proposed assignment has a heading and a separate brief.
-Use **←/→** or **Page Up/Down** to read a long prompt, **↑/↓** to choose, and
-**Enter** to submit. **Esc** cancels; **Other…** lets you type an answer. The
-corner panel hides while a question is open.
+Folding a result changes its display, not what the model remembers.
 
 The working indicator displays elapsed time and the key to interrupt the run.
 While Pi is working, press **Tab** to queue the draft as a follow-up. Tab
@@ -207,114 +112,15 @@ it in the system browser (Zen). Drag to select text instead. Pi keeps the link
 target even if the tmux workspace starts before a terminal attaches.
 Pi's slash commands and model picker use Pi's own workflows.
 
-The bundled `@nguyenquangthai/pi-todo` extension shows a compact checklist in the
-bottom-right corner with the current task in green. Pi can use the checklist on its own
-for multi-step work. Use `/todo <request>` to explicitly ask Pi to track the
-work. Use `/todo` or `/todos` to reopen the list after the widget disappears.
-
-Open the session sidebar with **Left** at the start of the draft, **Ctrl+Alt+S**,
-or `/sessions`. Sessions are grouped
-by working directory and ordered by recent use. A lavender highlight and
-pulsing left rail follow the row you’re browsing. The amber `❯` stays beside
-the open conversation. Three green dots light up in sequence while a session
-is working. **Bold green names** mark unread answers until you open them;
-moving the highlight alone does not clear them. Use the arrow keys to browse,
-**Enter** or a click to resume, **n** to start a new session, and **r** to rename.
-In Fish, run `pi` to open the same-terminal workspace. In other shells, run
-`eva-pi`. Use `pi -r` in Fish to resume a saved conversation when starting a
-workspace. In the sidebar, **n** starts a fresh conversation and
-**Enter** switches to the selected one without interrupting the previous run.
-`/reload` reloads every open conversation in this workspace.
-Busy conversations reload after they finish answering. `/quit` stops active runs
-and exits all Pi sessions in the workspace without deleting saved conversations.
-To leave them running instead, press **Ctrl+B**, then **d**; run `pi` in Fish to return.
-
-The workspace uses a private tmux server with its status bar hidden. In Fish,
-`command pi` bypasses the workspace if you want inline image previews on
-terminals where tmux doesn't support them. Pi sends a desktop notification for
-each model question or delegation approval and for every successful final answer,
-even while the conversation is focused. Editing a plan doesn't repeat the alert. The title
-uses the session name or, for unnamed conversations, a short excerpt of the
-first message. Use **r** in the sidebar to choose a different name. Run
-`/sessions notify-test` to test the desktop notice. Notifications never replace
-the terminal prompt.
-
-On macOS, the installer creates a Pi-branded copy of Homebrew's
-`terminal-notifier` in `~/.local/share/eva/notifications/Pi.app`. To rebuild it,
-run `scripts/install-pi-notifier.sh`. Under System Settings → Notifications → Pi,
-allow notifications and set Show Previews to **When Unlocked** to see names.
-If alerts appear only in history, add **Pi** under System Settings → Focus →
-your active Focus → Allowed Apps. On Linux, Pi uses `notify-send` from `libnotify`.
-
-**Backspace** then **Enter** moves the selected session to its directory's
-`.eva-trash` folder. Trashing the open session also starts a fresh one.
-From the composer, use `/sessions new` or `/sessions trash-current`.
-**Right** or **Esc**
-closes it. If you click back into the composer, **Right** closes the sidebar at
-the end of the draft.
-
-Use `/cd` to browse directories or `/cd <path>` to go directly to one. In the
-picker, **Up/Down** select a folder, **Right** enters it, **Left** goes to its
-parent, and **Enter** opens a fresh Pi session in the selected directory.
-
-Pi can choose to search the web or read a public page from a normal prompt.
-Use `/search <question or URL>` to explicitly request a lookup. The
-`codex_web` tool uses the installed Codex CLI and its existing ChatGPT login.
-It uses the Researcher route (Terra medium by default) in an ephemeral
-Codex turn and returns findings with source links. Only send public queries.
-The Web row shows activity while the lookup runs. Expand it to see the lookup
-and findings again.
-
-`/search` also enables `search_page` for JavaScript and Playwright inspection.
-It opens pages in a temporary headless Chrome profile that closes after the
-request. Ordinary prompts can continue to use `codex_web` for lookups.
-
-On macOS or Linux, `/browser` connects to your running Chrome so it can use
-existing tabs and sign-ins. In Chrome 144 or later, open
-`chrome://inspect/#remote-debugging`, enable remote debugging, and approve
-Chrome's connection prompt when Pi connects. Bare `/browser` checks the
-connection; `/browser <task>` grants Pi browser control for that request.
-`/browser close` disconnects Pi without quitting Chrome. Disable remote debugging
-in Chrome when you no longer need it. On macOS, if Chrome shows the server
-running but Pi reports that access is blocked, allow **Google Chrome** access
-for your terminal app (e.g. Ghostty) in **System Settings → Privacy & Security
-→ Files & Folders**, then retry `/browser`.
-
-Both modes require `agent-browser`. For the isolated `/search` browser, Pi
-looks for Chrome in the macOS Applications folders, then checks
-`~/.local/bin/google-chrome` and Chrome or Chromium on `PATH`.
-
-Its JavaScript and Playwright actions run in the selected tab. JavaScript
-evaluates directly in the page. A Playwright snippet is an async function
-body with the `page` object ready to use, such as `return await page.title()`.
-Both commands use the same local Playwright runtime installation:
-
-```sh
-npm install --prefix "$HOME/.local/share/eva/playwright" --ignore-scripts playwright-core@1.66.1
-```
-
 Paste a copied screenshot with `Ctrl+V` inside Pi on macOS or Linux. In macOS
 Ghostty, `Cmd+V` also works for screenshots from the rice region shortcut. Pi
 shows an `[Image #1]` marker and a thumbnail in image-capable terminals, and
 attaches the image when you send the prompt.
 
-Use `/desktop <task>` to work across desktop applications. Pi loads the tool
-and instructions for the current OS for that request only. It reads app
-accessibility trees and invokes named controls directly. Available actions
-depend on what the app and OS expose.
+Run `./scripts/install-dotfiles.sh --pi-only` to install just the [palette](../../dotfiles/common/.pi/agent/themes/eva-01.json) and [terminal renderer](../../dotfiles/common/.pi/agent/extensions/eva-01.ts) with their display preferences. The renderer handles presentation, scrolling and clipboard-image previews; it does not install agent tools or choose a model. Run `./scripts/test-pi-theme.sh` for an isolated install check.
 
-On each Linux, macOS, or Windows computer where Pi runs, install the runtime
-from a terminal where `$HOME` points to your home directory (Bash, Zsh, or
-PowerShell), then run `/reload` in Pi:
+The [HarmonicCoding Pi guide](https://github.com/albrp97/HarmonicCoding/blob/main/docs/guide/pi.md) covers the optional workspace, notifications, task panel, context controls, workers, web search and automation. Those features come from its separate installer. The footer displays the mode status if that runtime is present. See [footer examples](../eva-pi-context-footer.svg) and [sidebar motion](../eva-pi-session-motion.gif).
 
-```sh
-npm install --prefix "$HOME/.local/share/eva/agent-desktop" --ignore-scripts agent-desktop@1.4.1
-```
-
-The command runs in the current graphical session. Grant Accessibility
-permission on macOS if Pi reports that access is unavailable.
-
-Run `./scripts/install-dotfiles.sh --pi-only` to apply the Pi files separately.
 The installer merges the display preferences into `~/.pi/agent/settings.json`
 and backs up the previous file. To switch themes, choose one in Pi's `/settings`
 and run `/reload` so Pi also refreshes the header, editor, and footer.

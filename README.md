@@ -2,6 +2,8 @@
 
 Reproducible Pastel EVA-01 dotfiles for macOS and Arch-based Linux, with a shared terminal and application theme plus an OS-specific desktop layer.
 
+![Evangelion Dotfiles: the shell, theme and desktop shown as three layers in the EVA-01 palette](./evangelion-dotfiles-banner.svg)
+
 ## Layout
 
 ```text
@@ -60,6 +62,12 @@ Zen profiles are detected automatically by the installer. If Zen was installed a
 ```sh
 ./scripts/configure-zen.sh
 ```
+
+## Pi: appearance only
+
+`./scripts/install-dotfiles.sh --pi-only` installs the EVA-01 theme, terminal renderer and display preferences. It does not choose a model, install skills or configure a workspace. See the [Pi presentation guide](docs/guides/theme-system.md#pi-cli).
+
+The [HarmonicCoding runtime](https://github.com/albrp97/HarmonicCoding#install-eva-for-pi) now owns Pi sessions, notifications, tools, memory, delegation and benchmarks. To keep the full setup, run `./scripts/install-pi.sh` from **HarmonicCoding** as well. Either installation order works. Existing Pi installations are not pruned: theme updates neither remove nor upgrade previously installed runtime files.
 
 ## Shared behavior
 
